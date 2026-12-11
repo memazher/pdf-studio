@@ -1,0 +1,34 @@
+.editor-shell { min-height: 100vh; display: flex; flex-direction: column; background: #eef1ef; }
+.editor-topbar { height: 60px; padding: 0 18px; display: flex; align-items: center; gap: 15px; background: #fff; border-bottom: 1px solid #e2e8e4; }
+.icon-button { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid #e4eae6; border-radius: 8px; background: white; color: #42524b; cursor: pointer; }
+.editor-brand { display: flex; align-items: center; gap: 8px; font: 700 15px 'Manrope', sans-serif; white-space: nowrap; }
+.editor-brand .brand-mark { width: 29px; height: 29px; border-radius: 8px; }
+.document-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 10px; color: #64736c; font-size: 12px; }
+.export-button { display: flex; align-items: center; gap: 8px; margin-left: auto; padding: 9px 13px; border: 0; border-radius: 8px; color: white; background: #16745b; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.export-button:disabled { opacity: .55; cursor: not-allowed; }
+.editor-toolbar { min-height: 52px; padding: 7px 15px; display: flex; align-items: center; gap: 7px; background: white; border-bottom: 1px solid #e2e8e4; overflow-x: auto; }
+.editor-toolbar button { display: inline-flex; align-items: center; gap: 7px; padding: 8px 10px; border: 1px solid transparent; border-radius: 7px; color: #53625b; background: transparent; font-size: 12px; white-space: nowrap; }
+.editor-toolbar button:disabled { opacity: .38; }
+.editor-toolbar .tool-active { color: #12664e; background: #eaf5ef; border-color: #d8eade; }
+.toolbar-spacer { flex: 1; }
+.zoom-label { color: #63716a; font-size: 11px; }
+.editor-workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 190px minmax(0, 1fr) 230px; }
+.page-rail, .properties-rail { padding: 18px 14px; background: #fff; }
+.page-rail { border-right: 1px solid #e2e8e4; }
+.properties-rail { border-left: 1px solid #e2e8e4; }
+.rail-heading { display: flex; align-items: center; gap: 8px; color: #47574f; font-size: 12px; font-weight: 700; }
+.page-placeholder { margin-top: 22px; min-height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border: 1px dashed #d8e1db; border-radius: 9px; color: #a1ada6; text-align: center; font-size: 10px; line-height: 1.5; }
+.document-stage { display: grid; place-items: center; padding: 28px; }
+.stage-message { max-width: 480px; padding: 35px; text-align: center; background: white; border: 1px solid #e0e7e2; border-radius: 14px; box-shadow: 0 8px 30px #20372b0a; }
+.stage-file-icon { width: 55px; height: 55px; display: grid; place-items: center; margin: 0 auto 17px; border-radius: 15px; color: #16745b; background: #eaf5ef; }
+.stage-message h1 { margin-bottom: 9px; font: 700 20px 'Manrope', sans-serif; }
+.stage-message p { color: #66766e; font-size: 12px; line-height: 1.7; }
+.stage-message strong { color: #293a32; overflow-wrap: anywhere; }
+.stage-message .stage-note { margin-top: 17px; padding: 13px; border-radius: 8px; background: #f5f8f6; font-size: 11px; }
+.back-link { display: inline-flex; align-items: center; gap: 7px; margin-top: 8px; padding: 9px 12px; border: 1px solid #dce6df; border-radius: 8px; color: #17684f; background: white; font-size: 11px; font-weight: 700; cursor: pointer; }
+.properties-rail h3 { margin: 1px 0 9px; font: 700 12px 'Manrope', sans-serif; }
+.properties-rail p { color: #8a9790; font-size: 11px; line-height: 1.6; }
+.editor-status { min-height: 27px; padding: 0 13px; display: flex; align-items: center; justify-content: space-between; color: #87938c; background: white; border-top: 1px solid #e2e8e4; font-size: 10px; }
+.editor-loading { padding: 40px; color: #66766e; }
+@media (max-width: 850px) { .editor-workspace { grid-template-columns: 145px minmax(0, 1fr); } .properties-rail { display: none; } }
+@media (max-width: 560px) { .editor-topbar { padding: 0 9px; gap: 8px; } .document-name { margin-left: 0; } .editor-brand b { display: none; } .editor-workspace { display: block; } .page-rail { display: none; } .document-stage { min-height: calc(100vh - 166px); padding: 14px; } .stage-message { padding: 24px 18px; } .export-button { padding: 8px; font-size: 0; } .export-button svg { width: 17px; height: 17px; } }
