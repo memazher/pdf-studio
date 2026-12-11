@@ -19,16 +19,23 @@ type Props = {
   onTextItems: (items: ExtractedTextItem[]) => void;
   pageNumber: number;
   scale: number;
+  onPlaceText: (point: { x: number; y: number }) => void;
+  placedText: string;
+  placedAt: { x: number; y: number } | null;
 };
 
-function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false }: {
+function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, placedText, placedAt }: {
   pdf: PDFDocumentProxy;
   pageNumber: number;
   scale: number;
   thumbnail?: boolean;
+  onPlaceText?: (point: { x: number; y: number }) => void;
+  placedText?: string;
+  placedAt?: { x: number; y: number } | null;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [error, setError] = useState("");
+  const [pageDimensions, setPageDimensions] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
     let cancelled = false;
@@ -39,6 +46,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false }: {
         const page = await pdf.getPage(pageNumber);
         if (cancelled || !canvasRef.current) return;
         const baseViewport = page.getViewport({ scale: 1 });
+        setPageDimensions({ width: baseViewport.width, height: baseViewport.height });
         const targetWidth = thumbnail ? 112 : Math.min(1000, Math.max(320, window.innerWidth - 470));
         const fitScale = targetWidth / baseViewport.width;
         const viewport = page.getViewport({ scale: thumbnail ? fitScale : fitScale * scale });
@@ -61,10 +69,20 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false }: {
     return () => { cancelled = true; renderTask?.cancel(); };
   }, [pdf, pageNumber, scale, thumbnail]);
 
-  return <div className={thumbnail ? "pdf-thumb-canvas" : "pdf-page-canvas"}><canvas ref={canvasRef} />{error && <span className="pdf-render-error">{error}</span>}</div>;
+  return <div className={thumbnail ? "pdf-thumb-canvas" : "pdf-page-canvas"} onClick={(event) => {
+    if (thumbnail || !onPlaceText || !pageDimensions.width || !pageDimensions.height) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width) * pageDimensions.width;
+    const y = ((rect.bottom - event.clientY) / rect.height) * pageDimensions.height;
+    onPlaceText({ x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) });
+  }}>
+    <canvas ref={canvasRef} />
+    {!thumbnail && placedAt && placedText?.trim() && pageDimensions.width > 0 && <div className="pdf-text-placement-preview" style={{ left: `${(placedAt.x / pageDimensions.width) * 100}%`, bottom: `${(placedAt.y / pageDimensions.height) * 100}%` }}>{placedText}</div>}
+    {error && <span className="pdf-render-error">{error}</span>}
+  </div>;
 }
 
-export default function PdfViewer({ fileUrl, onPageCount, onTextItems, pageNumber, scale }: Props) {
+export default function PdfViewer({ fileUrl, onPageCount, onTextItems, pageNumber, scale, onPlaceText, placedText, placedAt }: Props) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -127,7 +145,7 @@ export default function PdfViewer({ fileUrl, onPageCount, onTextItems, pageNumbe
   if (loading) return <div className="pdf-state">Loading PDF pages…</div>;
   if (error) return <div className="pdf-state pdf-state-error"><strong>Could not render this PDF</strong><span>{error}</span><small>Try another PDF or check that the file is not damaged or password-protected.</small></div>;
   if (!pdf) return null;
-  return <PdfCanvas pdf={pdf} pageNumber={pageNumber} scale={scale} />;
+  return <PdfCanvas pdf={pdf} pageNumber={pageNumber} scale={scale} onPlaceText={onPlaceText} placedText={placedText} placedAt={placedAt} />;
 }
 
 export function PdfThumbnail({ pdf, pageNumber, active, onClick }: {
