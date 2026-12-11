@@ -7,7 +7,6 @@ import {
   PanelLeft, Type, Image as ImageIcon, Search, PenLine, ChevronLeft, ChevronRight
 } from "lucide-react";
 import PdfViewer from "@/components/PdfViewer";
-import ApryseViewer from "@/components/ApryseViewer";
 import "./editor.css";
 
 export default function EditorPage() {
@@ -18,17 +17,12 @@ export default function EditorPage() {
   const [pageCount, setPageCount] = useState(0);
   const [pageNumber, setPageNumber] = useState(1);
   const [scale, setScale] = useState(1);
-
   const handlePageCount = useCallback((count: number) => setPageCount(count), []);
-  const useApryse = process.env.NEXT_PUBLIC_PDF_ENGINE === "apryse";
 
   useEffect(() => {
     const name = sessionStorage.getItem("pdf-studio-current-name");
     const url = sessionStorage.getItem("pdf-studio-current-file");
-    if (!name || !url) {
-      router.replace("/");
-      return;
-    }
+    if (!name || !url) { router.replace("/"); return; }
     setFileName(name);
     setFileUrl(url);
     setReady(true);
@@ -46,7 +40,7 @@ export default function EditorPage() {
         <button className="icon-button" onClick={() => router.push("/")} aria-label="Back to home"><ArrowLeft size={18} /></button>
         <div className="editor-brand"><span className="brand-mark"><FileText size={17} /></span><b>PDF<span className="brand-accent">Studio</span></b></div>
         <div className="document-name" title={fileName}>{fileName}</div>
-        <button className="export-button" disabled title="Export will be enabled after editing tools are integrated"><Download size={16} /> Export PDF</button>
+        <button className="export-button" disabled title="Export will be enabled as editing tools are integrated"><Download size={16} /> Export PDF</button>
       </header>
       <div className="editor-toolbar">
         <button className="tool-active"><MousePointer2 size={16} /> Select</button>
@@ -65,8 +59,7 @@ export default function EditorPage() {
           <div className="page-list">
             {Array.from({ length: pageCount }, (_, index) => index + 1).map((page) => (
               <button key={page} className={`page-list-item ${page === pageNumber ? "active" : ""}`} onClick={() => setPageNumber(page)}>
-                <span className="page-mini"><FileText size={19} /></span>
-                <span>Page {page}</span>
+                <span className="page-mini"><FileText size={19} /></span><span>Page {page}</span>
               </button>
             ))}
           </div>
@@ -77,13 +70,11 @@ export default function EditorPage() {
             <span>Page <strong>{pageNumber}</strong> of {pageCount || "…"}</span>
             <button className="icon-button" onClick={() => setPageNumber((p) => Math.min(pageCount, p + 1))} disabled={!pageCount || pageNumber >= pageCount} aria-label="Next page"><ChevronRight size={17} /></button>
           </div>
-          <div className="pdf-canvas-stage">
-            {useApryse ? <ApryseViewer fileUrl={fileUrl} /> : <PdfViewer fileUrl={fileUrl} onPageCount={handlePageCount} pageNumber={pageNumber} scale={scale} />}
-          </div>
+          <div className="pdf-canvas-stage"><PdfViewer fileUrl={fileUrl} onPageCount={handlePageCount} pageNumber={pageNumber} scale={scale} /></div>
         </div>
-        <aside className="properties-rail"><h3>Properties</h3><p>Select an object in the document to see its properties.</p><div className="engine-note">PDF viewer active<br />Editing tools are being built next.</div></aside>
+        <aside className="properties-rail"><h3>Properties</h3><p>Select an object in the document to see its properties.</p><div className="engine-note">Open-source PDF.js viewer<br />Editing tools are being built next.</div></aside>
       </section>
-      <footer className="editor-status"><span>PDF Studio · PDF.js viewer</span><span>{pageCount ? `${pageCount} pages` : "Reading document"} · Browser workspace</span></footer>
+      <footer className="editor-status"><span>PDF Studio · Open-source engine</span><span>{pageCount ? `${pageCount} pages` : "Reading document"} · Browser workspace</span></footer>
     </main>
   );
 }
