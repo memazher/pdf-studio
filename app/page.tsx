@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   FileText, Upload, ShieldCheck, Languages, Image as ImageIcon,
@@ -42,10 +43,10 @@ export default function Home() {
   return (
     <main className="page-shell">
       <nav className="topbar">
-        <a className="brand" href="/">
+        <Link className="brand" href="/">
           <span className="brand-mark"><FileText size={21} /></span>
           <span>PDF<span className="brand-accent">Studio</span></span>
-        </a>
+        </Link>
         <div className="nav-note"><span className="status-dot" /> Your PDF workspace</div>
       </nav>
 
@@ -103,7 +104,7 @@ export default function Home() {
       </section>
 
       <footer className="footer">
-        <a className="brand footer-brand" href="/"><span className="brand-mark"><FileText size={17} /></span> PDF<span className="brand-accent">Studio</span></a>
+        <Link className="brand footer-brand" href="/"><span className="brand-mark"><FileText size={17} /></span> PDF<span className="brand-accent">Studio</span></Link>
         <span>Built for documents. Designed for people.</span>
       </footer>
     </main>
