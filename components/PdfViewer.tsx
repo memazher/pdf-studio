@@ -41,7 +41,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false }: {
         canvas.style.width = `${viewport.width}px`;
         canvas.style.height = `${viewport.height}px`;
         context.setTransform(ratio, 0, 0, ratio, 0, 0);
-        renderTask = page.render({ canvasContext: context, viewport });
+        renderTask = page.render({ canvas, canvasContext: context, viewport });
         await (renderTask as { promise: Promise<void> }).promise;
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Unable to render this page.");
