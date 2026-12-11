@@ -6,7 +6,7 @@ import {
   ArrowLeft, Download, FileText, MousePointer2, ZoomIn, ZoomOut,
   PanelLeft, Type, Image as ImageIcon, Search, PenLine, ChevronLeft, ChevronRight
 } from "lucide-react";
-import PdfViewer from "@/components/PdfViewer";
+import PdfViewer, { type ExtractedTextItem } from "@/components/PdfViewer";
 import "./editor.css";
 
 export default function EditorPage() {
@@ -17,7 +17,14 @@ export default function EditorPage() {
   const [pageCount, setPageCount] = useState(0);
   const [pageNumber, setPageNumber] = useState(1);
   const [scale, setScale] = useState(1);
+  const [textItems, setTextItems] = useState<ExtractedTextItem[]>([]);
+  const [selectedText, setSelectedText] = useState<ExtractedTextItem | null>(null);
+  const [textFilter, setTextFilter] = useState("");
   const handlePageCount = useCallback((count: number) => setPageCount(count), []);
+  const handleTextItems = useCallback((items: ExtractedTextItem[]) => {
+    setTextItems(items);
+    setSelectedText(null);
+  }, []);
 
   useEffect(() => {
     const name = sessionStorage.getItem("pdf-studio-current-name");
@@ -33,6 +40,8 @@ export default function EditorPage() {
   }
 
   if (!ready) return <main className="editor-loading">Opening your document…</main>;
+
+  const filteredText = textItems.filter((item) => item.text.toLowerCase().includes(textFilter.toLowerCase()));
 
   return (
     <main className="editor-shell">
@@ -70,9 +79,30 @@ export default function EditorPage() {
             <span>Page <strong>{pageNumber}</strong> of {pageCount || "…"}</span>
             <button className="icon-button" onClick={() => setPageNumber((p) => Math.min(pageCount, p + 1))} disabled={!pageCount || pageNumber >= pageCount} aria-label="Next page"><ChevronRight size={17} /></button>
           </div>
-          <div className="pdf-canvas-stage"><PdfViewer fileUrl={fileUrl} onPageCount={handlePageCount} pageNumber={pageNumber} scale={scale} /></div>
+          <div className="pdf-canvas-stage"><PdfViewer fileUrl={fileUrl} onPageCount={handlePageCount} onTextItems={handleTextItems} pageNumber={pageNumber} scale={scale} /></div>
         </div>
-        <aside className="properties-rail"><h3>Properties</h3><p>Select an object in the document to see its properties.</p><div className="engine-note">Open-source PDF.js viewer<br />Editing tools are being built next.</div></aside>
+        <aside className="properties-rail">
+          <h3>Text on this page</h3>
+          <p className="text-inspector-summary">{textItems.length} text segments found. Choose one to inspect its PDF position and font resource.</p>
+          <input className="text-inspector-search" value={textFilter} onChange={(event) => setTextFilter(event.target.value)} placeholder="Filter page text…" aria-label="Filter extracted text" />
+          {selectedText && (
+            <div className="selected-text-details">
+              <strong>Selected text segment</strong>
+              <p>{selectedText.text}</p>
+              <small>PDF position: X {selectedText.x}, Y {selectedText.y}</small>
+              <small>Size: {selectedText.width} × {selectedText.height} pt</small>
+              <small>Font resource: {selectedText.fontName}</small>
+            </div>
+          )}
+          <div className="text-inspector-list">
+            {filteredText.length ? filteredText.map((item) => (
+              <button key={item.id} className={`text-inspector-item ${selectedText?.id === item.id ? "active" : ""}`} onClick={() => setSelectedText(item)} title={item.text}>
+                {item.text}
+              </button>
+            )) : <span className="text-inspector-empty">{textItems.length ? "No matching text." : "No selectable text found on this page. It may be a scanned page or contain outlined text."}</span>}
+          </div>
+          <div className="engine-note">Text inspection is the first step toward safe editing of existing PDF content. No changes are made to your file yet.</div>
+        </aside>
       </section>
       <footer className="editor-status"><span>PDF Studio · Open-source engine</span><span>{pageCount ? `${pageCount} pages` : "Reading document"} · Browser workspace</span></footer>
     </main>
