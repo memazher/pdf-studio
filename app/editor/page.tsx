@@ -25,9 +25,12 @@ export default function EditorPage() {
   const [isExporting, setIsExporting] = useState(false);
   const [notice, setNotice] = useState("");
   const [placedAt, setPlacedAt] = useState<{ x: number; y: number } | null>(null);
+  const [boxSize, setBoxSize] = useState({ width: 220, height: 64 });
   const [fontSize, setFontSize] = useState(16);
   const [textColor, setTextColor] = useState("#222222");
   const handlePlaceText = useCallback((point: { x: number; y: number }) => setPlacedAt(point), []);
+  const handleResizeText = useCallback((size: { width: number; height: number }) => setBoxSize(size), []);
+  const createTextBox = useCallback(() => { setPlacedAt({ x: 72, y: 640 }); setNewText((current) => current || "Type here"); }, []);
   const handlePageCount = useCallback((count: number) => setPageCount(count), []);
   const handleTextItems = useCallback((items: ExtractedTextItem[]) => {
     setTextItems(items);
@@ -62,7 +65,7 @@ export default function EditorPage() {
       const red = parseInt(hex.slice(0, 2), 16) / 255;
       const green = parseInt(hex.slice(2, 4), 16) / 255;
       const blue = parseInt(hex.slice(4, 6), 16) / 255;
-      page.drawText(newText.trim(), { x: placedAt.x, y: placedAt.y, size: fontSize, font, color: rgb(red, green, blue), maxWidth: Math.max(40, page.getWidth() - placedAt.x - 20) });
+      page.drawText(newText.trim(), { x: placedAt.x, y: placedAt.y + boxSize.height - fontSize, size: fontSize, font, color: rgb(red, green, blue), maxWidth: boxSize.width, lineHeight: fontSize * 1.2 });
       const output = await pdfDoc.save();
       const outputBytes = new Uint8Array(output.length);
       outputBytes.set(output);
@@ -101,7 +104,7 @@ export default function EditorPage() {
       </header>
       <div className="editor-toolbar">
         <button className="tool-active"><MousePointer2 size={16} /> Select</button>
-        <button className="tool-active" onClick={() => document.getElementById("new-pdf-text")?.focus()} title="Add new text to this page"><Type size={16} /> Add text</button>
+        <button className="tool-active" onClick={createTextBox} title="Create a floating text box"><Type size={16} /> Add text</button>
         <button disabled title="Coming in the editing milestone"><ImageIcon size={16} /> Image</button>
         <button disabled title="Coming in the editing milestone"><Search size={16} /> Find</button>
         <button disabled title="Coming in the editing milestone"><PenLine size={16} /> Annotate</button>
@@ -127,18 +130,19 @@ export default function EditorPage() {
             <span>Page <strong>{pageNumber}</strong> of {pageCount || "…"}</span>
             <button className="icon-button" onClick={() => setPageNumber((p) => Math.min(pageCount, p + 1))} disabled={!pageCount || pageNumber >= pageCount} aria-label="Next page"><ChevronRight size={17} /></button>
           </div>
-          <div className="pdf-canvas-stage"><PdfViewer fileUrl={fileUrl} onPageCount={handlePageCount} onTextItems={handleTextItems} pageNumber={pageNumber} scale={scale} onPlaceText={handlePlaceText} placedText={newText} placedAt={placedAt} placedTextSize={fontSize} placedTextColor={textColor} /></div>
+          <div className="pdf-canvas-stage"><PdfViewer fileUrl={fileUrl} onPageCount={handlePageCount} onTextItems={handleTextItems} pageNumber={pageNumber} scale={scale} onPlaceText={handlePlaceText} onResizeText={handleResizeText} onTextChange={setNewText} placedText={newText} placedAt={placedAt} boxSize={boxSize} placedTextSize={fontSize} placedTextColor={textColor} /></div>
         </div>
         <aside className="properties-rail">
           <h3>Add text to page {pageNumber}</h3>
-          <p className="text-inspector-summary">Type your text, then click the exact spot on the PDF page where it should appear. You can click again to move it.</p>
-          <textarea id="new-pdf-text" className="text-inspector-search" rows={3} value={newText} onChange={(event) => setNewText(event.target.value)} placeholder="Type text to add…" aria-label="Text to add to PDF" />
+          <p className="text-inspector-summary">Create a floating text box, type inside it, drag its top bar to move, and drag its corner to resize. Its background is transparent.</p>
+          <button className="export-button" onClick={createTextBox}>＋ Create floating text box</button>
+          <textarea id="new-pdf-text" className="text-inspector-search" rows={3} value={newText} onChange={(event) => setNewText(event.target.value)} placeholder="Or type/edit text here…" aria-label="Text inside floating box" />
           <label className="editor-control-label">Font size (pt)<input type="number" min="6" max="96" value={fontSize} onChange={(event) => setFontSize(Math.min(96, Math.max(6, Number(event.target.value) || 6)))} /></label>
           <label className="editor-control-label">Text colour<input type="color" value={textColor} onChange={(event) => setTextColor(event.target.value)} /></label>
-          <p className="text-inspector-summary">{placedAt ? `Position selected: X ${placedAt.x.toFixed(1)}, Y ${placedAt.y.toFixed(1)} pt` : "No position selected yet — click on the PDF page."}</p>
+          <p className="text-inspector-summary">{placedAt ? `Floating box: ${boxSize.width.toFixed(0)} × ${boxSize.height.toFixed(0)} pt · X ${placedAt.x.toFixed(1)}, Y ${placedAt.y.toFixed(1)} pt` : "No text box yet — choose Add text above."}</p>
           <button className="export-button" onClick={addTextAndExport} disabled={!newText.trim() || isExporting}>{isExporting ? "Exporting…" : "Add text & download PDF"}</button>
           {notice && <p className="text-inspector-summary" role="status">{notice}</p>}
-          <div className="engine-note">Click the page to choose placement. Existing PDF text replacement is still in development.</div>
+          <div className="engine-note">Transparent floating text boxes are supported. Existing PDF text replacement is still in development.</div>
           <h3>Text on this page</h3>
           <p className="text-inspector-summary">{textItems.length} text segments found. Choose one to inspect its PDF position and font resource.</p>
           <input className="text-inspector-search" value={textFilter} onChange={(event) => setTextFilter(event.target.value)} placeholder="Filter page text…" aria-label="Filter extracted text" />
