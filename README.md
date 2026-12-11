@@ -3,15 +3,23 @@
 A browser-first PDF editor built with Next.js, React and TypeScript.
 
 ## Product goals
-- Edit existing PDF text where the PDF structure permits it (not just cover-and-retype).
+- Edit existing PDF text where the PDF structure permits it.
 - Add text, images, signatures, annotations and shapes.
 - Search and replace text.
 - Support Hindi and English, including OCR for scanned documents.
 - Export without adding a watermark.
 - Responsive desktop, tablet and mobile interface.
 
+## Open-source stack
+- [PDF.js](https://github.com/mozilla/pdf.js) (Apache-2.0): PDF rendering and text-position extraction.
+- [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT): PDF writing, image insertion, annotations and document operations.
+- [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache-2.0): OCR evaluation for English and Hindi.
+- [pdf-lib fontkit](https://github.com/Hopding/pdf-lib) support for embedding custom fonts where licensing permits.
+
 ## Development status
-This repository is being scaffolded. The PDF engine and OCR implementation must be validated for true existing-text editing and Hindi/Devanagari fidelity before production use.
+The current editor route loads and renders PDFs using PDF.js. The open-source editing/export and OCR dependencies are now selected, but their user-facing tools still need implementation and validation.
+
+**Existing-text editing is a separate engineering milestone.** PDF.js is a renderer, and pdf-lib's drawing API does not automatically rewrite arbitrary existing PDF text objects. We will not label white-box-and-retype overlays as native text editing. The implementation must preserve document content and pass export/reopen tests before this feature is called complete.
 
 ## Local development
 ```bash
@@ -19,21 +27,8 @@ npm install
 npm run dev
 ```
 
-## Planned stack
-- Next.js App Router + TypeScript
-- PDF engine integration behind an adapter
-- Tesseract.js evaluation for Hindi + English OCR
-- Browser-first document processing, with server-side processing only where required
+## Privacy
+The planned default is browser-first processing. Files should remain on the user's device unless a future optional server feature clearly requires upload and asks for consent.
 
-## Important
-No PDF is uploaded to a server by the initial scaffold. Do not add production secrets or SDK licence keys to source control.
-
-## Try the optional Apryse editor
-
-1. Run `npm install` (the postinstall script copies WebViewer assets into `public/lib`).
-2. Copy `.env.example` to `.env.local`.
-3. Set `NEXT_PUBLIC_PDF_ENGINE=apryse`.
-4. Add your Apryse trial key to `NEXT_PUBLIC_APRYSE_LICENSE_KEY` if required by your trial setup.
-5. Run `npm run dev`.
-
-Without that environment variable, the app continues to use the PDF.js viewer. Apryse PDF Content Edit is a separately licensed capability; verify the trial and production terms before public launch. See [PDF engine notes](docs/PDF-ENGINE.md).
+## Licensing
+The selected core libraries use Apache-2.0 or MIT licences. Check the licence of every additional library, font and OCR language data before bundling or deploying it. No proprietary PDF SDK or licence key is required by this stack.
