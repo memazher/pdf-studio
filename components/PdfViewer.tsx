@@ -33,7 +33,6 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false }: {
   useEffect(() => {
     let cancelled = false;
     let renderTask: { cancel: () => void; promise: Promise<void> } | undefined;
-
     async function draw() {
       try {
         setError("");
@@ -96,11 +95,12 @@ export default function PdfViewer({ fileUrl, onPageCount, onTextItems, pageNumbe
   }, [fileUrl, onPageCount, onTextItems]);
 
   useEffect(() => {
-    if (!pdf) return;
+    const currentPdf = pdf;
+    if (!currentPdf) return;
     let cancelled = false;
     async function extractText() {
       try {
-        const page = await pdf.getPage(pageNumber);
+        const page = await currentPdf.getPage(pageNumber);
         const content = await page.getTextContent();
         if (cancelled) return;
         const extracted = content.items.flatMap((item, index) => {
