@@ -3,9 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
+export type ExtractedTextItem = {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fontName: string;
+};
+
 type Props = {
   fileUrl: string;
   onPageCount: (count: number) => void;
+  onTextItems: (items: ExtractedTextItem[]) => void;
   pageNumber: number;
   scale: number;
 };
@@ -54,7 +65,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false }: {
   return <div className={thumbnail ? "pdf-thumb-canvas" : "pdf-page-canvas"}><canvas ref={canvasRef} />{error && <span className="pdf-render-error">{error}</span>}</div>;
 }
 
-export default function PdfViewer({ fileUrl, onPageCount, pageNumber, scale }: Props) {
+export default function PdfViewer({ fileUrl, onPageCount, onTextItems, pageNumber, scale }: Props) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -66,6 +77,7 @@ export default function PdfViewer({ fileUrl, onPageCount, pageNumber, scale }: P
       try {
         setLoading(true);
         setError("");
+        onTextItems([]);
         const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
         pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
         loadingTask = pdfjs.getDocument({ url: fileUrl });
@@ -81,7 +93,37 @@ export default function PdfViewer({ fileUrl, onPageCount, pageNumber, scale }: P
     }
     void load();
     return () => { cancelled = true; if (loadingTask) void loadingTask.destroy(); };
-  }, [fileUrl, onPageCount]);
+  }, [fileUrl, onPageCount, onTextItems]);
+
+  useEffect(() => {
+    if (!pdf) return;
+    let cancelled = false;
+    async function extractText() {
+      try {
+        const page = await pdf.getPage(pageNumber);
+        const content = await page.getTextContent();
+        if (cancelled) return;
+        const extracted = content.items.flatMap((item, index) => {
+          if (!("str" in item) || !item.str.trim()) return [];
+          const transform = item.transform;
+          return [{
+            id: `${pageNumber}-${index}`,
+            text: item.str,
+            x: Number(transform[4].toFixed(2)),
+            y: Number(transform[5].toFixed(2)),
+            width: Number(item.width.toFixed(2)),
+            height: Number(item.height.toFixed(2)),
+            fontName: item.fontName
+          }];
+        });
+        onTextItems(extracted);
+      } catch {
+        if (!cancelled) onTextItems([]);
+      }
+    }
+    void extractText();
+    return () => { cancelled = true; };
+  }, [pdf, pageNumber, onTextItems]);
 
   if (loading) return <div className="pdf-state">Loading PDF pages…</div>;
   if (error) return <div className="pdf-state pdf-state-error"><strong>Could not render this PDF</strong><span>{error}</span><small>Try another PDF or check that the file is not damaged or password-protected.</small></div>;
