@@ -20,20 +20,26 @@ type Props = {
   pageNumber: number;
   scale: number;
   onPlaceText: (point: { x: number; y: number }) => void;
+  onResizeText: (size: { width: number; height: number }) => void;
+  onTextChange: (value: string) => void;
   placedText: string;
   placedAt: { x: number; y: number } | null;
+  boxSize: { width: number; height: number };
   placedTextSize: number;
   placedTextColor: string;
 };
 
-function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, placedText, placedAt, placedTextSize = 16, placedTextColor = "#222222" }: {
+function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onResizeText, onTextChange, placedText, placedAt, boxSize = { width: 220, height: 64 }, placedTextSize = 16, placedTextColor = "#222222" }: {
   pdf: PDFDocumentProxy;
   pageNumber: number;
   scale: number;
   thumbnail?: boolean;
   onPlaceText?: (point: { x: number; y: number }) => void;
+  onResizeText?: (size: { width: number; height: number }) => void;
+  onTextChange?: (value: string) => void;
   placedText?: string;
   placedAt?: { x: number; y: number } | null;
+  boxSize?: { width: number; height: number };
   placedTextSize?: number;
   placedTextColor?: string;
 }) {
@@ -41,6 +47,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, pla
   const [error, setError] = useState("");
   const [pageDimensions, setPageDimensions] = useState({ width: 0, height: 0 });
   const [displayScale, setDisplayScale] = useState(1);
+  const dragRef = useRef<{ x: number; y: number; startX: number; startY: number; mode: "move" | "resize" } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -75,20 +82,30 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, pla
     return () => { cancelled = true; renderTask?.cancel(); };
   }, [pdf, pageNumber, scale, thumbnail]);
 
-  return <div className={thumbnail ? "pdf-thumb-canvas" : "pdf-page-canvas"} onClick={(event) => {
-    if (thumbnail || !onPlaceText || !pageDimensions.width || !pageDimensions.height) return;
+  return <div className={thumbnail ? "pdf-thumb-canvas" : "pdf-page-canvas"} onPointerMove={(event) => {
+    if (!dragRef.current || thumbnail || !pageDimensions.width || !pageDimensions.height) return;
+    const dx = (event.clientX - dragRef.current.startX) / displayScale;
+    const dy = (event.clientY - dragRef.current.startY) / displayScale;
+    if (dragRef.current.mode === "move" && onPlaceText) onPlaceText({ x: Math.max(0, Math.min(pageDimensions.width - boxSize.width, dragRef.current.x + dx)), y: Math.max(0, Math.min(pageDimensions.height - boxSize.height, dragRef.current.y - dy)) });
+    if (dragRef.current.mode === "resize" && onResizeText && placedAt) onResizeText({ width: Math.max(70, Math.min(pageDimensions.width - placedAt.x, dragRef.current.x + dx)), height: Math.max(28, Math.min(pageDimensions.height - placedAt.y, dragRef.current.y + dy)) });
+  }} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }} onClick={(event) => {
+    if (thumbnail || !onPlaceText || !pageDimensions.width || !pageDimensions.height || placedAt) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const x = ((event.clientX - rect.left) / rect.width) * pageDimensions.width;
     const y = ((rect.bottom - event.clientY) / rect.height) * pageDimensions.height;
     onPlaceText({ x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) });
   }}>
     <canvas ref={canvasRef} />
-    {!thumbnail && placedAt && placedText?.trim() && pageDimensions.width > 0 && <div className="pdf-text-placement-preview" style={{ left: `${(placedAt.x / pageDimensions.width) * 100}%`, bottom: `${(placedAt.y / pageDimensions.height) * 100}%`, fontSize: `${placedTextSize * displayScale}px`, color: placedTextColor }}>{placedText}</div>}
+    {!thumbnail && placedAt && pageDimensions.width > 0 && <div className="pdf-floating-textbox" style={{ left: `${(placedAt.x / pageDimensions.width) * 100}%`, bottom: `${(placedAt.y / pageDimensions.height) * 100}%`, width: `${(boxSize.width / pageDimensions.width) * 100}%`, height: `${(boxSize.height / pageDimensions.height) * 100}%` }}>
+      <div className="pdf-floating-textbox-bar" onPointerDown={(event) => { event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId); dragRef.current = { x: placedAt.x, y: placedAt.y, startX: event.clientX, startY: event.clientY, mode: "move" }; }}>Text box <span>Drag to move</span></div>
+      <textarea className="pdf-floating-textbox-input" value={placedText || ""} onChange={(event) => onTextChange?.(event.target.value)} placeholder="Type here…" style={{ fontSize: `${placedTextSize * displayScale}px`, color: placedTextColor }} aria-label="Text box content" />
+      <div className="pdf-floating-resize" onPointerDown={(event) => { event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId); dragRef.current = { x: boxSize.width, y: boxSize.height, startX: event.clientX, startY: event.clientY, mode: "resize" }; }} />
+    </div>}
     {error && <span className="pdf-render-error">{error}</span>}
   </div>;
 }
 
-export default function PdfViewer({ fileUrl, onPageCount, onTextItems, pageNumber, scale, onPlaceText, placedText, placedAt, placedTextSize, placedTextColor }: Props) {
+export default function PdfViewer({ fileUrl, onPageCount, onTextItems, pageNumber, scale, onPlaceText, onResizeText, onTextChange, placedText, placedAt, boxSize, placedTextSize, placedTextColor }: Props) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -151,7 +168,7 @@ export default function PdfViewer({ fileUrl, onPageCount, onTextItems, pageNumbe
   if (loading) return <div className="pdf-state">Loading PDF pages…</div>;
   if (error) return <div className="pdf-state pdf-state-error"><strong>Could not render this PDF</strong><span>{error}</span><small>Try another PDF or check that the file is not damaged or password-protected.</small></div>;
   if (!pdf) return null;
-  return <PdfCanvas pdf={pdf} pageNumber={pageNumber} scale={scale} onPlaceText={onPlaceText} placedText={placedText} placedAt={placedAt} placedTextSize={placedTextSize} placedTextColor={placedTextColor} />;
+  return <PdfCanvas pdf={pdf} pageNumber={pageNumber} scale={scale} onPlaceText={onPlaceText} onResizeText={onResizeText} onTextChange={onTextChange} placedText={placedText} placedAt={placedAt} boxSize={boxSize} placedTextSize={placedTextSize} placedTextColor={placedTextColor} />;
 }
 
 export function PdfThumbnail({ pdf, pageNumber, active, onClick }: {
