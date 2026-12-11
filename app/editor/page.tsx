@@ -52,7 +52,9 @@ export default function EditorPage() {
       const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
       page.drawText(newText.trim(), { x: 40, y: 40, size: 12, font, color: rgb(0.08, 0.08, 0.08), maxWidth: Math.max(100, page.getWidth() - 80) });
       const output = await pdfDoc.save();
-      const blob = new Blob([output], { type: "application/pdf" });
+      const outputBytes = new Uint8Array(output.length);
+      outputBytes.set(output);
+      const blob = new Blob([outputBytes.buffer], { type: "application/pdf" });
       const downloadUrl = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = downloadUrl;
