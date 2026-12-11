@@ -95,12 +95,11 @@ export default function PdfViewer({ fileUrl, onPageCount, onTextItems, pageNumbe
   }, [fileUrl, onPageCount, onTextItems]);
 
   useEffect(() => {
-    const currentPdf = pdf;
-    if (!currentPdf) return;
     let cancelled = false;
     async function extractText() {
+      if (!pdf) return;
       try {
-        const page = await currentPdf.getPage(pageNumber);
+        const page = await pdf.getPage(pageNumber);
         const content = await page.getTextContent();
         if (cancelled) return;
         const extracted = content.items.flatMap((item, index) => {
