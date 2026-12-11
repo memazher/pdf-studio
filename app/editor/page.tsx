@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import "./editor.css";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Download, FileText, MousePointer2, ZoomIn, ZoomOut, PanelLeft, Type, Image as ImageIcon, Search, PenLine } from "lucide-react";
 
