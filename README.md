@@ -27,3 +27,13 @@ npm run dev
 
 ## Important
 No PDF is uploaded to a server by the initial scaffold. Do not add production secrets or SDK licence keys to source control.
+
+## Try the optional Apryse editor
+
+1. Run `npm install` (the postinstall script copies WebViewer assets into `public/lib`).
+2. Copy `.env.example` to `.env.local`.
+3. Set `NEXT_PUBLIC_PDF_ENGINE=apryse`.
+4. Add your Apryse trial key to `NEXT_PUBLIC_APRYSE_LICENSE_KEY` if required by your trial setup.
+5. Run `npm run dev`.
+
+Without that environment variable, the app continues to use the PDF.js viewer. Apryse PDF Content Edit is a separately licensed capability; verify the trial and production terms before public launch. See [PDF engine notes](docs/PDF-ENGINE.md).
