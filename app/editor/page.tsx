@@ -73,7 +73,7 @@ export default function EditorPage() {
       const downloadUrl = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = downloadUrl;
-      anchor.download = `${fileName.replace(/\\.pdf$/i, "")}-edited.pdf`;
+      anchor.download = `${fileName.replace(/\.pdf$/i, "")}-edited.pdf`;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
