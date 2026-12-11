@@ -61,7 +61,7 @@ export default function PdfViewer({ fileUrl, onPageCount, pageNumber, scale }: P
 
   useEffect(() => {
     let cancelled = false;
-    let loadingTask: { destroy: () => Promise<void> } | undefined;
+    let loadingTask: { promise: Promise<PDFDocumentProxy>; destroy: () => Promise<void> } | undefined;
     async function load() {
       try {
         setLoading(true);
