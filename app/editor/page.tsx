@@ -1,14 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import "./editor.css";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Download, FileText, MousePointer2, ZoomIn, ZoomOut, PanelLeft, Type, Image as ImageIcon, Search, PenLine } from "lucide-react";
+import {
+  ArrowLeft, Download, FileText, MousePointer2, ZoomIn, ZoomOut,
+  PanelLeft, Type, Image as ImageIcon, Search, PenLine, ChevronLeft, ChevronRight
+} from "lucide-react";
+import PdfViewer from "@/components/PdfViewer";
+import "./editor.css";
 
 export default function EditorPage() {
   const router = useRouter();
   const [fileName, setFileName] = useState("No document selected");
+  const [fileUrl, setFileUrl] = useState("");
   const [ready, setReady] = useState(false);
+  const [pageCount, setPageCount] = useState(0);
+  const [pageNumber, setPageNumber] = useState(1);
+  const [scale, setScale] = useState(1);
+
+  const handlePageCount = useCallback((count: number) => setPageCount(count), []);
 
   useEffect(() => {
     const name = sessionStorage.getItem("pdf-studio-current-name");
@@ -18,8 +28,13 @@ export default function EditorPage() {
       return;
     }
     setFileName(name);
+    setFileUrl(url);
     setReady(true);
   }, [router]);
+
+  function changeZoom(amount: number) {
+    setScale((current) => Math.min(2.5, Math.max(0.5, Number((current + amount).toFixed(2)))));
+  }
 
   if (!ready) return <main className="editor-loading">Opening your document…</main>;
 
@@ -28,8 +43,8 @@ export default function EditorPage() {
       <header className="editor-topbar">
         <button className="icon-button" onClick={() => router.push("/")} aria-label="Back to home"><ArrowLeft size={18} /></button>
         <div className="editor-brand"><span className="brand-mark"><FileText size={17} /></span><b>PDF<span className="brand-accent">Studio</span></b></div>
-        <div className="document-name">{fileName}</div>
-        <button className="export-button" disabled title="Export will be enabled after the PDF engine is integrated"><Download size={16} /> Export PDF</button>
+        <div className="document-name" title={fileName}>{fileName}</div>
+        <button className="export-button" disabled title="Export will be enabled after editing tools are integrated"><Download size={16} /> Export PDF</button>
       </header>
       <div className="editor-toolbar">
         <button className="tool-active"><MousePointer2 size={16} /> Select</button>
@@ -38,24 +53,35 @@ export default function EditorPage() {
         <button disabled title="Coming in the editing milestone"><Search size={16} /> Find</button>
         <button disabled title="Coming in the editing milestone"><PenLine size={16} /> Annotate</button>
         <span className="toolbar-spacer" />
-        <button disabled aria-label="Zoom out"><ZoomOut size={16} /></button>
-        <span className="zoom-label">100%</span>
-        <button disabled aria-label="Zoom in"><ZoomIn size={16} /></button>
+        <button onClick={() => changeZoom(-0.1)} aria-label="Zoom out" disabled={scale <= 0.5}><ZoomOut size={16} /></button>
+        <span className="zoom-label">{Math.round(scale * 100)}%</span>
+        <button onClick={() => changeZoom(0.1)} aria-label="Zoom in" disabled={scale >= 2.5}><ZoomIn size={16} /></button>
       </div>
       <section className="editor-workspace">
-        <aside className="page-rail"><div className="rail-heading"><PanelLeft size={15} /> Pages</div><div className="page-placeholder"><FileText size={25} /><span>Page previews<br />will appear here</span></div></aside>
+        <aside className="page-rail">
+          <div className="rail-heading"><PanelLeft size={15} /> Pages <span className="page-count">{pageCount || "…"}</span></div>
+          <div className="page-list">
+            {Array.from({ length: pageCount }, (_, index) => index + 1).map((page) => (
+              <button key={page} className={`page-list-item ${page === pageNumber ? "active" : ""}`} onClick={() => setPageNumber(page)}>
+                <span className="page-mini"><FileText size={19} /></span>
+                <span>Page {page}</span>
+              </button>
+            ))}
+          </div>
+        </aside>
         <div className="document-stage">
-          <div className="stage-message">
-            <div className="stage-file-icon"><FileText size={28} /></div>
-            <h1>Editor workspace is ready</h1>
-            <p>Your PDF was selected: <strong>{fileName}</strong></p>
-            <p className="stage-note">The PDF rendering and editing engine is the next integration step. We are keeping existing-text editing, Hindi OCR and clean export as core requirements—not pretending a visual overlay is true text editing.</p>
-            <button className="back-link" onClick={() => router.push("/")}> <ArrowLeft size={15} /> Choose another PDF</button>
+          <div className="document-navigation">
+            <button className="icon-button" onClick={() => setPageNumber((p) => Math.max(1, p - 1))} disabled={pageNumber <= 1} aria-label="Previous page"><ChevronLeft size={17} /></button>
+            <span>Page <strong>{pageNumber}</strong> of {pageCount || "…"}</span>
+            <button className="icon-button" onClick={() => setPageNumber((p) => Math.min(pageCount, p + 1))} disabled={!pageCount || pageNumber >= pageCount} aria-label="Next page"><ChevronRight size={17} /></button>
+          </div>
+          <div className="pdf-canvas-stage">
+            <PdfViewer fileUrl={fileUrl} onPageCount={handlePageCount} pageNumber={pageNumber} scale={scale} />
           </div>
         </div>
-        <aside className="properties-rail"><h3>Properties</h3><p>Select an object in the document to see its properties.</p></aside>
+        <aside className="properties-rail"><h3>Properties</h3><p>Select an object in the document to see its properties.</p><div className="engine-note">PDF viewer active<br />Editing tools are being built next.</div></aside>
       </section>
-      <footer className="editor-status"><span>PDF Studio · Preview build</span><span>Browser workspace</span></footer>
+      <footer className="editor-status"><span>PDF Studio · PDF.js viewer</span><span>{pageCount ? `${pageCount} pages` : "Reading document"} · Browser workspace</span></footer>
     </main>
   );
 }
