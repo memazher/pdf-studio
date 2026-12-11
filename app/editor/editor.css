@@ -11,3 +11,10 @@
 .selected-text-details small { color: #718078; font-size: 9px; line-height: 1.4; }
 @media (max-width: 850px) { .properties-rail { display: block; grid-column: 1 / -1; border-left: 0; border-top: 1px solid #e2e8e4; } .text-inspector-list { max-height: 180px; } }
 @media (max-width: 560px) { .properties-rail { display: block; padding: 12px; } .text-inspector-list { max-height: 150px; } }
+
+.pdf-page-canvas { position: relative; cursor: crosshair; }
+.pdf-text-placement-preview { position: absolute; z-index: 5; max-width: 70%; color: #222; font-size: 16px; line-height: 1.2; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; border-bottom: 1px dashed #16815f; background: #fff8; }
+.editor-control-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; color: #52645a; font-size: 11px; }
+.editor-control-label input[type="number"] { width: 76px; padding: 6px; border: 1px solid #dfe7e1; border-radius: 6px; color: #34483d; background: #fff; }
+.editor-control-label input[type="color"] { width: 42px; height: 28px; padding: 2px; border: 1px solid #dfe7e1; border-radius: 6px; background: #fff; cursor: pointer; }
+.pdf-page-canvas { user-select: none; }
