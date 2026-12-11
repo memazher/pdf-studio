@@ -7,6 +7,7 @@ import {
   PanelLeft, Type, Image as ImageIcon, Search, PenLine, ChevronLeft, ChevronRight
 } from "lucide-react";
 import PdfViewer from "@/components/PdfViewer";
+import ApryseViewer from "@/components/ApryseViewer";
 import "./editor.css";
 
 export default function EditorPage() {
@@ -19,6 +20,7 @@ export default function EditorPage() {
   const [scale, setScale] = useState(1);
 
   const handlePageCount = useCallback((count: number) => setPageCount(count), []);
+  const useApryse = process.env.NEXT_PUBLIC_PDF_ENGINE === "apryse";
 
   useEffect(() => {
     const name = sessionStorage.getItem("pdf-studio-current-name");
@@ -76,7 +78,7 @@ export default function EditorPage() {
             <button className="icon-button" onClick={() => setPageNumber((p) => Math.min(pageCount, p + 1))} disabled={!pageCount || pageNumber >= pageCount} aria-label="Next page"><ChevronRight size={17} /></button>
           </div>
           <div className="pdf-canvas-stage">
-            <PdfViewer fileUrl={fileUrl} onPageCount={handlePageCount} pageNumber={pageNumber} scale={scale} />
+            {useApryse ? <ApryseViewer fileUrl={fileUrl} /> : <PdfViewer fileUrl={fileUrl} onPageCount={handlePageCount} pageNumber={pageNumber} scale={scale} />}
           </div>
         </div>
         <aside className="properties-rail"><h3>Properties</h3><p>Select an object in the document to see its properties.</p><div className="engine-note">PDF viewer active<br />Editing tools are being built next.</div></aside>
