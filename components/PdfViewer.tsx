@@ -21,7 +21,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false }: {
 
   useEffect(() => {
     let cancelled = false;
-    let renderTask: { cancel: () => void } | undefined;
+    let renderTask: { cancel: () => void; promise: Promise<void> } | undefined;
 
     async function draw() {
       try {
@@ -42,7 +42,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false }: {
         canvas.style.height = `${viewport.height}px`;
         context.setTransform(ratio, 0, 0, ratio, 0, 0);
         renderTask = page.render({ canvas, canvasContext: context, viewport });
-        await (renderTask as { promise: Promise<void> }).promise;
+        await renderTask.promise;
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Unable to render this page.");
       }
