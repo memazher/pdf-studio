@@ -24,6 +24,10 @@ export default function EditorPage() {
   const [newText, setNewText] = useState("");
   const [isExporting, setIsExporting] = useState(false);
   const [notice, setNotice] = useState("");
+  const [placedAt, setPlacedAt] = useState<{ x: number; y: number } | null>(null);
+  const [fontSize, setFontSize] = useState(16);
+  const [textColor, setTextColor] = useState("#222222");
+  const handlePlaceText = useCallback((point: { x: number; y: number }) => setPlacedAt(point), []);
   const handlePageCount = useCallback((count: number) => setPageCount(count), []);
   const handleTextItems = useCallback((items: ExtractedTextItem[]) => {
     setTextItems(items);
@@ -40,7 +44,7 @@ export default function EditorPage() {
   }, [router]);
 
   async function addTextAndExport() {
-    if (!newText.trim() || !fileUrl || isExporting) return;
+    if (!newText.trim() || !fileUrl || isExporting || !placedAt) return;
     setIsExporting(true);
     setNotice("");
     try {
@@ -50,7 +54,11 @@ export default function EditorPage() {
       const pdfDoc = await PDFDocument.load(bytes);
       const page = pdfDoc.getPage(pageNumber - 1);
       const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
-      page.drawText(newText.trim(), { x: 40, y: 40, size: 12, font, color: rgb(0.08, 0.08, 0.08), maxWidth: Math.max(100, page.getWidth() - 80) });
+      const hex = textColor.replace("#", "");
+      const red = parseInt(hex.slice(0, 2), 16) / 255;
+      const green = parseInt(hex.slice(2, 4), 16) / 255;
+      const blue = parseInt(hex.slice(4, 6), 16) / 255;
+      page.drawText(newText.trim(), { x: placedAt.x, y: placedAt.y, size: fontSize, font, color: rgb(red, green, blue), maxWidth: Math.max(40, page.getWidth() - placedAt.x - 20) });
       const output = await pdfDoc.save();
       const outputBytes = new Uint8Array(output.length);
       outputBytes.set(output);
@@ -85,7 +93,7 @@ export default function EditorPage() {
         <button className="icon-button" onClick={() => router.push("/")} aria-label="Back to home"><ArrowLeft size={18} /></button>
         <div className="editor-brand"><span className="brand-mark"><FileText size={17} /></span><b>PDF<span className="brand-accent">Studio</span></b></div>
         <div className="document-name" title={fileName}>{fileName}</div>
-        <button className="export-button" onClick={addTextAndExport} disabled={!newText.trim() || isExporting} title="Add the entered text to the current page and export"><Download size={16} /> {isExporting ? "Exporting…" : "Add text & Export"}</button>
+        <button className="export-button" onClick={addTextAndExport} disabled={!newText.trim() || !placedAt || isExporting} title="Add the entered text to the current page and export"><Download size={16} /> {isExporting ? "Exporting…" : "Add text & Export"}</button>
       </header>
       <div className="editor-toolbar">
         <button className="tool-active"><MousePointer2 size={16} /> Select</button>
@@ -115,15 +123,18 @@ export default function EditorPage() {
             <span>Page <strong>{pageNumber}</strong> of {pageCount || "…"}</span>
             <button className="icon-button" onClick={() => setPageNumber((p) => Math.min(pageCount, p + 1))} disabled={!pageCount || pageNumber >= pageCount} aria-label="Next page"><ChevronRight size={17} /></button>
           </div>
-          <div className="pdf-canvas-stage"><PdfViewer fileUrl={fileUrl} onPageCount={handlePageCount} onTextItems={handleTextItems} pageNumber={pageNumber} scale={scale} /></div>
+          <div className="pdf-canvas-stage"><PdfViewer fileUrl={fileUrl} onPageCount={handlePageCount} onTextItems={handleTextItems} pageNumber={pageNumber} scale={scale} onPlaceText={handlePlaceText} placedText={newText} placedAt={placedAt} /></div>
         </div>
         <aside className="properties-rail">
           <h3>Add text to page {pageNumber}</h3>
-          <p className="text-inspector-summary">Add new text at the lower-left of the current page, then export a copy. Existing PDF text is not replaced by this tool.</p>
+          <p className="text-inspector-summary">Type your text, then click the exact spot on the PDF page where it should appear. You can click again to move it.</p>
           <textarea id="new-pdf-text" className="text-inspector-search" rows={3} value={newText} onChange={(event) => setNewText(event.target.value)} placeholder="Type text to add…" aria-label="Text to add to PDF" />
+          <label className="editor-control-label">Font size (pt)<input type="number" min="6" max="96" value={fontSize} onChange={(event) => setFontSize(Math.min(96, Math.max(6, Number(event.target.value) || 6)))} /></label>
+          <label className="editor-control-label">Text colour<input type="color" value={textColor} onChange={(event) => setTextColor(event.target.value)} /></label>
+          <p className="text-inspector-summary">{placedAt ? `Position selected: X ${placedAt.x.toFixed(1)}, Y ${placedAt.y.toFixed(1)} pt` : "No position selected yet — click on the PDF page."}</p>
           <button className="export-button" onClick={addTextAndExport} disabled={!newText.trim() || isExporting}>{isExporting ? "Exporting…" : "Add text & download PDF"}</button>
           {notice && <p className="text-inspector-summary" role="status">{notice}</p>}
-          <div className="engine-note">New text is added as PDF content at the lower-left of this page. Existing text replacement is a separate, in-development feature.</div>
+          <div className="engine-note">Click the page to choose placement. Existing PDF text replacement is still in development.</div>
           <h3>Text on this page</h3>
           <p className="text-inspector-summary">{textItems.length} text segments found. Choose one to inspect its PDF position and font resource.</p>
           <input className="text-inspector-search" value={textFilter} onChange={(event) => setTextFilter(event.target.value)} placeholder="Filter page text…" aria-label="Filter extracted text" />
