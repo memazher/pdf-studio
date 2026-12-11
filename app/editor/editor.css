@@ -18,3 +18,9 @@
 .editor-control-label input[type="number"] { width: 76px; padding: 6px; border: 1px solid #dfe7e1; border-radius: 6px; color: #34483d; background: #fff; }
 .editor-control-label input[type="color"] { width: 42px; height: 28px; padding: 2px; border: 1px solid #dfe7e1; border-radius: 6px; background: #fff; cursor: pointer; }
 .pdf-page-canvas { user-select: none; }
+
+.pdf-floating-textbox { position:absolute; z-index:8; min-width:70px; min-height:28px; border:1px solid #16815f; background:transparent; box-shadow:0 0 0 1px #ffffffa8; }
+.pdf-floating-textbox-bar { height:19px; display:flex; align-items:center; justify-content:space-between; padding:0 5px; color:#12664e; background:#e7f4ecdd; border-bottom:1px dashed #16815f; font:10px/1 Arial,sans-serif; cursor:move; touch-action:none; user-select:none; }
+.pdf-floating-textbox-bar span { opacity:.7; font-size:9px; }
+.pdf-floating-textbox-input { display:block; width:100%; height:calc(100% - 19px); padding:2px 4px; border:0; outline:0; resize:none; background:transparent; font-family:Helvetica,Arial,sans-serif; line-height:1.2; white-space:pre-wrap; overflow:auto; }
+.pdf-floating-resize { position:absolute; right:-5px; bottom:-5px; width:11px; height:11px; border:1px solid #fff; border-radius:2px; background:#16815f; cursor:nwse-resize; touch-action:none; }
