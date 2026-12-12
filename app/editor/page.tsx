@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, Download, FileText, MousePointer2, ZoomIn, ZoomOut, Undo2, Redo2,
-  Type, Image as ImageIcon, Search, PenLine, ChevronLeft, ChevronRight, FilePlus, ChevronDown
+  Type, Image as ImageIcon, Search, PenLine, ChevronLeft, ChevronRight, FilePlus, ChevronDown, Trash2
 } from "lucide-react";
 import PdfViewer, { FREE_FONT_OPTIONS, type DetectedPdfFont, type ExtractedTextItem, type PlacedTextBox, type PlacedImage } from "@/components/PdfViewer";
 import fontkit from "@pdf-lib/fontkit";
@@ -172,6 +172,33 @@ export default function EditorPage() {
       setNotice(error instanceof Error ? error.message : "Could not add a blank page.");
     }
   }, [isExported, pdfBytes, placedAt, finishTextEditing, pageNumber, pushHistory]);
+  const deleteCurrentPage = useCallback(async () => {
+    if (isExported || !pdfBytes || pageCount <= 1) return;
+    if (!window.confirm(`Delete page ${pageNumber}? This will remove the page and its added text/images.`)) return;
+    try {
+      const snapshot = captureSnapshot();
+      const pdfDoc = await PDFDocument.load(new Uint8Array(pdfBytes));
+      const removedIndex = pageNumber - 1;
+      if (pdfDoc.getPageCount() <= 1) return;
+      pushHistory();
+      pdfDoc.removePage(removedIndex);
+      const saved = await pdfDoc.save();
+      setPdfBytes(new Uint8Array(saved));
+      setPageCount(pdfDoc.getPageCount());
+      setTextBoxes(snapshot.textBoxes
+        .filter(box => box.pageNumber !== pageNumber)
+        .map(box => box.pageNumber > pageNumber ? { ...box, pageNumber: box.pageNumber - 1 } : box));
+      setImages(snapshot.images
+        .filter(item => item.pageNumber !== pageNumber)
+        .map(item => item.pageNumber > pageNumber ? { ...item, pageNumber: item.pageNumber - 1 } : item));
+      setPageNumber(Math.min(pageNumber, pdfDoc.getPageCount()));
+      setPlacedAt(null); setActiveTextBoxId(null); setNewText("");
+      setIsTextEditing(false); setActiveImageId(null);
+      setNotice(`Page ${pageNumber} deleted.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not delete this page.");
+    }
+  }, [isExported, pdfBytes, pageCount, pageNumber, captureSnapshot, pushHistory]);
   const handlePageCount = useCallback((count: number) => setPageCount(count), []);
   const handleTextItems = useCallback((_items: ExtractedTextItem[]) => { void _items; }, []);
   const handleFontAnalysis = useCallback((fonts: DetectedPdfFont[]) => setDetectedFonts(fonts), []);
@@ -338,6 +365,7 @@ export default function EditorPage() {
             <button className="icon-button" onClick={() => { if (placedAt) finishTextEditing(); setPageNumber((p) => Math.max(1, p - 1)); }} disabled={pageNumber <= 1} aria-label="Previous page"><ChevronLeft size={17} /></button>
             <span>Page <strong>{pageNumber}</strong> of {pageCount || "…"}</span>
             <button className="icon-button" onClick={() => { if (placedAt) finishTextEditing(); setPageNumber((p) => Math.min(pageCount, p + 1)); }} disabled={!pageCount || pageNumber >= pageCount} aria-label="Next page"><ChevronRight size={17} /></button>
+            <button className="delete-page-button" onClick={() => void deleteCurrentPage()} disabled={isExported || pageCount <= 1} aria-label={`Delete page ${pageNumber}`} title={pageCount <= 1 ? "A PDF must contain at least one page" : `Delete current page ${pageNumber}`}><Trash2 size={16} /><span>Delete Page</span></button>
           </div>
           <div className="font-analysis-panel"><div><strong>Fonts found in this PDF</strong><span>{detectedFonts.length ? `${detectedFonts.length} font families · whole document` : "Scanning document fonts…"}</span></div>{detectedFonts.length ? <div className="font-analysis-list">{detectedFonts.map((font) => <span key={font.name} title={`Used ${font.count} times on pages ${font.pages.join(", ")}`}>{font.name} <small>×{font.count}</small></span>)}</div> : null}<small>Detected fonts are for reference. Floating text uses the selectable embedded-safe font families below.</small></div><div className="pdf-canvas-stage"><PdfViewer pdfData={pdfBytes} onBeforeImageChange={pushHistory} images={images} activeImageId={activeImageId} onSelectImage={setActiveImageId} onUpdateImage={updateImage} onDoneImage={() => setActiveImageId(null)} onDeleteImage={deleteImage} textBoxes={textBoxes} activeTextBoxId={activeTextBoxId} onSelectTextBox={selectTextBox} locked={isExported} onPageCount={handlePageCount} onTextItems={handleTextItems} onFontAnalysis={handleFontAnalysis} detectedFonts={detectedFonts} pageNumber={pageNumber} scale={scale} onPlaceText={handlePlaceText} onResizeText={handleResizeText} onTextChange={setNewText} onTextSizeChange={setFontSize} onTextColorChange={setTextColor} fontFamily={fontFamily} onFontFamilyChange={setFontFamily} onBoldChange={setIsBold} onItalicChange={setIsItalic} onUnderlineChange={setIsUnderline} onDoneEditing={finishTextEditing} onDeleteText={deleteTextBox} onEditText={() => setIsTextEditing(true)} placedText={newText} placedAt={placedAt} boxSize={boxSize} placedTextSize={fontSize} placedTextColor={textColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} /></div>
         </div>
