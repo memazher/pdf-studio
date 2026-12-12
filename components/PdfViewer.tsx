@@ -47,6 +47,7 @@ export type ExtractedTextItem = {
   height: number;
   fontName: string;
   matchRanges?: { start: number; end: number }[];
+  charOffsets?: number[];
 };
 
 type Props = {
@@ -257,7 +258,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
     onPlaceText({ x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) });
   }}>
     <canvas ref={canvasRef} />
-    {!thumbnail && pageDimensions.width > 0 && searchHighlights.filter(item => item.pageNumber === pageNumber).flatMap(item => (item.matchRanges || [{ start: 0, end: item.text.length }]).map((range, matchIndex) => <div key={`search-${item.id}-${matchIndex}`} className="pdf-search-highlight" style={{ left: `${(item.x + item.width * range.start / Math.max(1, item.text.length)) / pageDimensions.width * 100}%`, bottom: `${item.y / pageDimensions.height * 100}%`, width: `${Math.max(item.width * (range.end - range.start) / Math.max(1, item.text.length), 2) / pageDimensions.width * 100}%`, height: `${Math.max(item.height, 6) / pageDimensions.height * 100}%` }} />))}
+    {!thumbnail && pageDimensions.width > 0 && searchHighlights.filter(item => item.pageNumber === pageNumber).flatMap(item => (item.matchRanges || [{ start: 0, end: item.text.length }]).map((range, matchIndex) => <div key={`search-${item.id}-${matchIndex}`} className="pdf-search-highlight" style={{ left: `${(item.x + (item.charOffsets?.[range.start] ?? item.width * range.start / Math.max(1, item.text.length))) / pageDimensions.width * 100}%`, bottom: `${item.y / pageDimensions.height * 100}%`, width: `${Math.max(((item.charOffsets?.[range.end] ?? item.width * range.end / Math.max(1, item.text.length)) - (item.charOffsets?.[range.start] ?? item.width * range.start / Math.max(1, item.text.length))), 2) / pageDimensions.width * 100}%`, height: `${Math.max(item.height, 6) / pageDimensions.height * 100}%` }} />))}
     {!thumbnail && pageDimensions.width > 0 && images.filter(image => image.pageNumber === pageNumber).map(image => {
       const active = image.id === activeImageId;
       const saveImageUndo = () => { onBeforeImageChange?.(); };
@@ -444,15 +445,34 @@ export default function PdfViewer({ images, activeImageId, onSelectImage, onUpda
           content.items.forEach((item, index) => {
             if (!("str" in item) || !item.str.trim()) return;
             const transform = item.transform;
+            const itemWidth = Number(item.width.toFixed(2));
+            const style = content.styles[item.fontName];
+            const fontFamily = style?.fontFamily || "sans-serif";
+            const fontSize = Math.max(1, Math.hypot(transform[0], transform[1]) || item.height);
+            const measureCanvas = document.createElement("canvas");
+            const measureContext = measureCanvas.getContext("2d");
+            let charOffsets: number[] | undefined;
+            if (measureContext && item.str.length <= 500) {
+              measureContext.font = `${fontSize}px "${fontFamily.replace(/["']/g, "")}"`;
+              const measuredWidth = measureContext.measureText(item.str).width;
+              if (measuredWidth > 0) {
+                const factor = itemWidth / measuredWidth;
+                charOffsets = [0];
+                for (let charIndex = 1; charIndex <= item.str.length; charIndex++) {
+                  charOffsets.push(measureContext.measureText(item.str.slice(0, charIndex)).width * factor);
+                }
+              }
+            }
             extracted.push({
               id: `${pageNo}-${index}`,
               pageNumber: pageNo,
               text: item.str,
               x: Number(transform[4].toFixed(2)),
               y: Number(transform[5].toFixed(2)),
-              width: Number(item.width.toFixed(2)),
+              width: itemWidth,
               height: Number(item.height.toFixed(2)),
-              fontName: item.fontName
+              fontName: item.fontName,
+              charOffsets
             });
           });
         }
