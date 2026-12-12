@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
-export type DetectedPdfFont = { name: string; count: number; pages: number[] };
+export type DetectedPdfFont = { id: string; name: string; count: number; pages: number[]; fontData?: Uint8Array };
 
 export type ExtractedTextItem = {
   id: string;
@@ -20,6 +20,7 @@ type Props = {
   onPageCount: (count: number) => void;
   onTextItems: (items: ExtractedTextItem[]) => void;
   onFontAnalysis: (fonts: DetectedPdfFont[]) => void;
+  detectedFonts: DetectedPdfFont[];
   fontFamily: string;
   onFontFamilyChange: (value: string) => void;
   pageNumber: number;
@@ -171,7 +172,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
         <button type="button" className={isBold ? "format-active" : ""} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onBoldChange?.(!isBold); }} aria-label="Bold" aria-pressed={isBold} title="Bold"><b>B</b></button>
         <button type="button" className={isItalic ? "format-active" : ""} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onItalicChange?.(!isItalic); }} aria-label="Italic" aria-pressed={isItalic} title="Italic"><i>I</i></button>
         <button type="button" className={isUnderline ? "format-active" : ""} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onUnderlineChange?.(!isUnderline); }} aria-label="Underline" aria-pressed={isUnderline} title="Underline"><u>U</u></button>
-        <label className="pdf-font-family-control" title="Font family"><span>Font</span><select aria-label="Font family" value={fontFamily} onPointerDown={(event) => event.stopPropagation()} onChange={(event) => { event.stopPropagation(); onFontFamilyChange?.(event.target.value); }}><option value="Helvetica">Arial / Helvetica</option><option value="TimesRoman">Times New Roman</option><option value="Courier">Courier New</option></select></label>
+        <label className="pdf-font-family-control" title="Font family"><span>Font</span><select aria-label="Font family" value={fontFamily} onPointerDown={(event) => event.stopPropagation()} onChange={(event) => { event.stopPropagation(); onFontFamilyChange?.(event.target.value); }}><option value="Helvetica">Arial / Helvetica</option><option value="TimesRoman">Times New Roman</option><option value="Courier">Courier New</option>{detectedFonts.map((font) => <option key={font.id} value={`pdf:${font.id}`}>{font.name}{font.fontData ? " · embedded" : " · name only"}</option>)}</select></label>
         <div className="pdf-font-size-control" aria-label="Font size">
           <button type="button" className="font-size-step" aria-label="Decrease font size" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onTextSizeChange?.(Math.max(6, placedTextSize - 1)); }}>−</button>
           <input aria-label="Font size in points" type="number" inputMode="numeric" step="1" min="6" max="96" value={placedTextSize} onPointerDown={(event) => event.stopPropagation()} onChange={(event) => onTextSizeChange?.(Math.min(96, Math.max(6, Number(event.target.value) || 6)))} />
@@ -189,7 +190,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
   </div>;
 }
 
-export default function PdfViewer({ pdfData, onPageCount, onTextItems, onFontAnalysis, fontFamily, onFontFamilyChange, pageNumber, scale, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize, placedTextSize, placedTextColor, isBold, isItalic, isUnderline, isTextEditing }: Props) {
+export default function PdfViewer({ pdfData, onPageCount, onTextItems, onFontAnalysis, detectedFonts, fontFamily, onFontFamilyChange, pageNumber, scale, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize, placedTextSize, placedTextColor, isBold, isItalic, isUnderline, isTextEditing }: Props) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -225,7 +226,7 @@ export default function PdfViewer({ pdfData, onPageCount, onTextItems, onFontAna
     let cancelled = false;
     async function scanDocumentFonts() {
       if (!pdf) return;
-      const fonts = new Map<string, { count: number; pages: Set<number> }>();
+      const fonts = new Map<string, { name: string; count: number; pages: Set<number>; fontData?: Uint8Array }>();
       try {
         for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
           if (cancelled) return;
@@ -236,13 +237,19 @@ export default function PdfViewer({ pdfData, onPageCount, onTextItems, onFontAna
             if (!("str" in item) || !item.str.trim()) continue;
             const rawName = styles[item.fontName]?.fontFamily?.trim() || item.fontName;
             const name = rawName.replace(/^[A-Z]{6}\+/, "").replace(/[-_]/g, " ").trim() || "Unknown PDF font";
-            const entry = fonts.get(name) || { count: 0, pages: new Set<number>() };
+            let embeddedData: Uint8Array | undefined;
+            try {
+              const pdfFont = pdf.commonObjs.get(item.fontName) as { data?: Uint8Array } | undefined;
+              if (pdfFont?.data instanceof Uint8Array && pdfFont.data.length > 0) embeddedData = pdfFont.data;
+            } catch { /* Some PDF fonts are not exposed as reusable font programs. */ }
+            const entry = fonts.get(item.fontName) || { name, count: 0, pages: new Set<number>(), fontData: embeddedData };
+            if (!entry.fontData && embeddedData) entry.fontData = embeddedData;
             entry.count += 1;
             entry.pages.add(pageNo);
             fonts.set(name, entry);
           }
         }
-        if (!cancelled) onFontAnalysis(Array.from(fonts, ([name, value]) => ({ name, count: value.count, pages: Array.from(value.pages).sort((a, b) => a - b) })).sort((a, b) => b.count - a.count));
+        if (!cancelled) onFontAnalysis(Array.from(fonts, ([id, value]) => ({ id, name: value.name, count: value.count, pages: Array.from(value.pages).sort((a, b) => a - b), fontData: value.fontData })).sort((a, b) => b.count - a.count));
       } catch {
         if (!cancelled) onFontAnalysis([]);
       }
