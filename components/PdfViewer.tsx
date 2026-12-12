@@ -14,7 +14,7 @@ export type ExtractedTextItem = {
 };
 
 type Props = {
-  fileUrl: string;
+  pdfData: Uint8Array;
   onPageCount: (count: number) => void;
   onTextItems: (items: ExtractedTextItem[]) => void;
   pageNumber: number;
@@ -109,7 +109,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
   </div>;
 }
 
-export default function PdfViewer({ fileUrl, onPageCount, onTextItems, pageNumber, scale, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, placedText, placedAt, boxSize, placedTextSize, placedTextColor }: Props) {
+export default function PdfViewer({ pdfData, onPageCount, onTextItems, pageNumber, scale, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, placedText, placedAt, boxSize, placedTextSize, placedTextColor }: Props) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -124,7 +124,7 @@ export default function PdfViewer({ fileUrl, onPageCount, onTextItems, pageNumbe
         onTextItems([]);
         const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
         pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
-        loadingTask = pdfjs.getDocument({ url: fileUrl });
+        loadingTask = pdfjs.getDocument({ data: new Uint8Array(pdfData) });
         const document = await loadingTask.promise;
         if (cancelled) { await document.destroy(); return; }
         setPdf(document);
@@ -137,7 +137,7 @@ export default function PdfViewer({ fileUrl, onPageCount, onTextItems, pageNumbe
     }
     void load();
     return () => { cancelled = true; if (loadingTask) void loadingTask.destroy(); };
-  }, [fileUrl, onPageCount, onTextItems]);
+  }, [pdfData, onPageCount, onTextItems]);
 
   useEffect(() => {
     let cancelled = false;
