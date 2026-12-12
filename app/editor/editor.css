@@ -821,3 +821,7 @@
 /* Page Organizer touch interaction polish */
 .page-organizer-drag-handle{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}.page-organizer-card{transition:border-color .12s ease,background .12s ease,opacity .12s ease}.page-organizer-card.dragging{transform:scale(.98);box-shadow:0 8px 24px #17674722}.page-organizer-pages{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.page-organizer-pages.list .page-organizer-card{min-height:86px}
 @media(max-width:700px){.page-organizer-drag-handle{width:40px;height:40px;right:6px;top:6px;font-size:25px;border-radius:10px;box-shadow:0 2px 7px #1d3a2920}.page-organizer-card.current:after{right:52px;top:14px}.page-organizer-pages.grid .page-organizer-card{min-height:170px}.page-organizer-pages.grid .page-organizer-preview{min-height:120px;align-items:center}.page-organizer-pages.grid .pdf-thumbnail{width:100%;max-width:100%}.page-organizer-actions{position:relative;z-index:2}.page-organizer-footer{padding-bottom:max(10px,env(safe-area-inset-bottom))}}
+
+.page-organizer-preview .pdf-thumbnail-placeholder{display:block;width:100%;aspect-ratio:3/4;min-height:120px;border-radius:4px;background:linear-gradient(90deg,#edf1ee 25%,#f7f9f7 38%,#edf1ee 62%);background-size:400% 100%;}
+.page-organizer-pages.list .pdf-thumbnail-placeholder{min-height:90px;aspect-ratio:3/4;}
+@media(max-width:700px){.page-organizer-pages.grid .pdf-thumbnail-placeholder{min-height:120px;}}
