@@ -69,11 +69,37 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const canvasWrapRef = useRef<HTMLDivElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const [toolbarPosition, setToolbarPosition] = useState<{ left: number; top: number } | null>(null);
   const [availableWidth, setAvailableWidth] = useState(0);
   const [error, setError] = useState("");
   const [pageDimensions, setPageDimensions] = useState({ width: 0, height: 0 });
   const [displayScale, setDisplayScale] = useState(1);
   const dragRef = useRef<{ x: number; y: number; startX: number; startY: number; mode: "move" | "resize" } | null>(null);
+
+  useEffect(() => {
+    if (!isTextEditing || !placedAt || !toolbarRef.current || !canvasWrapRef.current || window.innerWidth > 700) {
+      setToolbarPosition(null);
+      return;
+    }
+    const updateToolbarPosition = () => {
+      const toolbar = toolbarRef.current;
+      const box = canvasWrapRef.current?.querySelector(".pdf-floating-textbox");
+      if (!toolbar || !box) return;
+      const boxRect = box.getBoundingClientRect();
+      const toolbarRect = toolbar.getBoundingClientRect();
+      const left = Math.max(8, Math.min(boxRect.left, window.innerWidth - toolbarRect.width - 8));
+      const top = Math.max(8, boxRect.top - toolbarRect.height - 8);
+      setToolbarPosition({ left, top });
+    };
+    updateToolbarPosition();
+    window.addEventListener("resize", updateToolbarPosition);
+    window.addEventListener("scroll", updateToolbarPosition, true);
+    return () => {
+      window.removeEventListener("resize", updateToolbarPosition);
+      window.removeEventListener("scroll", updateToolbarPosition, true);
+    };
+  }, [isTextEditing, placedAt, boxSize, availableWidth, displayScale]);
 
   useEffect(() => {
     const container = canvasWrapRef.current?.parentElement;
@@ -94,7 +120,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
         if (cancelled || !canvasRef.current) return;
         const baseViewport = page.getViewport({ scale: 1 });
         setPageDimensions({ width: baseViewport.width, height: baseViewport.height });
-        const targetWidth = thumbnail ? 112 : Math.min(1000, Math.max(280, (availableWidth || window.innerWidth) - 24));
+        const targetWidth = thumbnail ? 112 : Math.min(1000, Math.max(180, (availableWidth || window.innerWidth) - 16));
         const fitScale = targetWidth / baseViewport.width;
         const viewport = page.getViewport({ scale: thumbnail ? fitScale : fitScale * scale });
         setDisplayScale(viewport.width / baseViewport.width);
@@ -132,7 +158,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
   }}>
     <canvas ref={canvasRef} />
     {!thumbnail && placedAt && pageDimensions.width > 0 && <div className={isTextEditing ? "pdf-floating-textbox" : "pdf-placed-text"} style={{ left: `${(placedAt.x / pageDimensions.width) * 100}%`, bottom: `${(placedAt.y / pageDimensions.height) * 100}%`, width: `${(boxSize.width / pageDimensions.width) * 100}%`, height: `${(boxSize.height / pageDimensions.height) * 100}%` }}>
-      {isTextEditing && <div className="pdf-floating-textbox-bar"><span className="pdf-floating-drag-handle" onPointerDown={(event) => { event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId); dragRef.current = { x: placedAt.x, y: placedAt.y, startX: event.clientX, startY: event.clientY, mode: "move" }; }} title="Drag to move">⠿ Move</span><label>Size <input aria-label="Floating text font size" type="number" min="6" max="96" value={placedTextSize} onPointerDown={(event) => event.stopPropagation()} onChange={(event) => onTextSizeChange?.(Math.min(96, Math.max(6, Number(event.target.value) || 6)))} /></label><label>Colour <input aria-label="Floating text colour" type="color" value={placedTextColor} onPointerDown={(event) => event.stopPropagation()} onChange={(event) => onTextColorChange?.(event.target.value)} /></label><button type="button" className={isBold ? "format-active" : ""} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onBoldChange?.(!isBold); }} aria-label="Bold" aria-pressed={isBold}><b>B</b></button><button type="button" className={isItalic ? "format-active" : ""} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onItalicChange?.(!isItalic); }} aria-label="Italic" aria-pressed={isItalic}><i>I</i></button><button type="button" className={isUnderline ? "format-active" : ""} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onUnderlineChange?.(!isUnderline); }} aria-label="Underline" aria-pressed={isUnderline}><u>U</u></button><button type="button" className="format-done" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onDoneEditing?.(); }}>Done</button><button type="button" className="format-delete" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onDeleteText?.(); }}>×</button></div>}
+      {isTextEditing && <div ref={toolbarRef} className="pdf-floating-textbox-bar" style={toolbarPosition ? { position: "fixed", left: `${toolbarPosition.left}px`, top: `${toolbarPosition.top}px`, right: "auto", bottom: "auto" } : undefined}><span className="pdf-floating-drag-handle" onPointerDown={(event) => { event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId); dragRef.current = { x: placedAt.x, y: placedAt.y, startX: event.clientX, startY: event.clientY, mode: "move" }; }} title="Drag to move">⠿ Move</span><label>Size <input aria-label="Floating text font size" type="number" min="6" max="96" value={placedTextSize} onPointerDown={(event) => event.stopPropagation()} onChange={(event) => onTextSizeChange?.(Math.min(96, Math.max(6, Number(event.target.value) || 6)))} /></label><label>Colour <input aria-label="Floating text colour" type="color" value={placedTextColor} onPointerDown={(event) => event.stopPropagation()} onChange={(event) => onTextColorChange?.(event.target.value)} /></label><button type="button" className={isBold ? "format-active" : ""} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onBoldChange?.(!isBold); }} aria-label="Bold" aria-pressed={isBold}><b>B</b></button><button type="button" className={isItalic ? "format-active" : ""} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onItalicChange?.(!isItalic); }} aria-label="Italic" aria-pressed={isItalic}><i>I</i></button><button type="button" className={isUnderline ? "format-active" : ""} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onUnderlineChange?.(!isUnderline); }} aria-label="Underline" aria-pressed={isUnderline}><u>U</u></button><button type="button" className="format-done" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onDoneEditing?.(); }}>Done</button><button type="button" className="format-delete" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onDeleteText?.(); }}>×</button></div>}
       {isTextEditing ? <textarea className="pdf-floating-textbox-input" value={placedText || ""} onChange={(event) => onTextChange?.(event.target.value)} placeholder="Type here…" style={{ fontSize: `${placedTextSize * displayScale}px`, color: placedTextColor, WebkitTextFillColor: placedTextColor, fontWeight: isBold ? 700 : 400, fontStyle: isItalic ? "italic" : "normal", textDecoration: isUnderline ? "underline" : "none" }} aria-label="Text box content" /> : <div className="pdf-floating-textbox-preview pdf-placed-text-content" onClick={(event) => { event.stopPropagation(); onEditText?.(); }} title="Click to edit this text" style={{ fontSize: `${placedTextSize * displayScale}px`, color: placedTextColor, fontWeight: isBold ? 700 : 400, fontStyle: isItalic ? "italic" : "normal", textDecoration: isUnderline ? "underline" : "none" }}>{placedText}</div>}
       {isTextEditing && <div className="pdf-floating-resize" onPointerDown={(event) => { event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId); dragRef.current = { x: boxSize.width, y: boxSize.height, startX: event.clientX, startY: event.clientY, mode: "resize" }; }} />}
     </div>}
