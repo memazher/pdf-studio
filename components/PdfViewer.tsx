@@ -189,13 +189,22 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
     return () => { cancelled = true; renderTask?.cancel(); };
   }, [pdf, pageNumber, scale, thumbnail, availableWidth]);
 
-  return <div ref={canvasWrapRef} className={thumbnail ? "pdf-thumb-canvas" : "pdf-page-canvas"} onPointerMove={(event) => {
+  return <div ref={canvasWrapRef} className={thumbnail ? "pdf-thumb-canvas" : "pdf-page-canvas"} onPointerDown={(event) => {
+    if (thumbnail || !placedAt || !onPlaceText || !pageDimensions.width || !pageDimensions.height) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest(".pdf-floating-textbox-bar, .pdf-floating-textbox-input, .pdf-floating-resize, button, input, select, label")) return;
+    dragRef.current = { x: placedAt.x, y: placedAt.y, startX: event.clientX, startY: event.clientY, mode: "move" };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }} onPointerMove={(event) => {
     if (!dragRef.current || thumbnail || !pageDimensions.width || !pageDimensions.height) return;
-    const dx = (event.clientX - dragRef.current.startX) / displayScale;
-    const dy = (event.clientY - dragRef.current.startY) / displayScale;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const coordinateScaleX = pageDimensions.width / Math.max(1, rect.width);
+    const coordinateScaleY = pageDimensions.height / Math.max(1, rect.height);
+    const dx = (event.clientX - dragRef.current.startX) * coordinateScaleX;
+    const dy = (event.clientY - dragRef.current.startY) * coordinateScaleY;
     if (dragRef.current.mode === "move" && onPlaceText) onPlaceText({ x: Math.max(0, Math.min(pageDimensions.width - boxSize.width, dragRef.current.x + dx)), y: Math.max(0, Math.min(pageDimensions.height - boxSize.height, dragRef.current.y - dy)) });
     if (dragRef.current.mode === "resize" && onResizeText && placedAt) onResizeText({ width: Math.max(100, Math.min(pageDimensions.width - placedAt.x, dragRef.current.x + dx)), height: Math.max(40, Math.min(pageDimensions.height - placedAt.y, dragRef.current.y + dy)) });
-  }} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }} onClick={(event) => {
+  }} onPointerUp={() => { dragRef.current = null; }} onLostPointerCapture={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }} onClick={(event) => {
     if (thumbnail || !onPlaceText || !pageDimensions.width || !pageDimensions.height || placedAt) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const x = ((event.clientX - rect.left) / rect.width) * pageDimensions.width;
