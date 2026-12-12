@@ -138,6 +138,11 @@ export default function EditorPage() {
       <section className="editor-workspace">
                 <div className="document-stage">
           <div className="document-navigation">
+            <div className="mobile-zoom-controls" aria-label="PDF zoom controls">
+              <button className="icon-button" onClick={() => changeZoom(-0.1)} aria-label="Zoom out" disabled={scale <= 0.5}><ZoomOut size={17} /></button>
+              <span className="zoom-label">{Math.round(scale * 100)}%</span>
+              <button className="icon-button" onClick={() => changeZoom(0.1)} aria-label="Zoom in" disabled={scale >= 2.5}><ZoomIn size={17} /></button>
+            </div>
             <button className="icon-button" onClick={() => setPageNumber((p) => Math.max(1, p - 1))} disabled={pageNumber <= 1} aria-label="Previous page"><ChevronLeft size={17} /></button>
             <span>Page <strong>{pageNumber}</strong> of {pageCount || "…"}</span>
             <button className="icon-button" onClick={() => setPageNumber((p) => Math.min(pageCount, p + 1))} disabled={!pageCount || pageNumber >= pageCount} aria-label="Next page"><ChevronRight size={17} /></button>
