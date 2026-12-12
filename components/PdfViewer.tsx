@@ -67,6 +67,7 @@ type Props = {
   selectableTextItems: ExtractedTextItem[];
   selectedPdfTextId: string | null;
   onSelectPdfText: (item: ExtractedTextItem) => void;
+  onEditPdfText: (item: ExtractedTextItem) => void;
   onFontAnalysis: (fonts: DetectedPdfFont[]) => void;
   detectedFonts: DetectedPdfFont[];
   fontFamily: string;
@@ -99,7 +100,7 @@ type Props = {
   locked: boolean;
 };
 
-function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights = [], selectableTextItems = [], selectedPdfTextId = null, onSelectPdfText, images = [], activeImageId = null, onSelectImage, onUpdateImage, onDoneImage, onDeleteImage, onBeforeImageChange, textBoxes = [], activeTextBoxId = null, onSelectTextBox, locked = false, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onFontFamilyChange, detectedFonts = [], onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize = { width: 220, height: 64 }, placedTextSize = 16, placedTextColor = "#222222", isBold = false, isItalic = false, isUnderline = false, isTextEditing = true, fontFamily = "Helvetica" }: {
+function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights = [], selectableTextItems = [], selectedPdfTextId = null, onSelectPdfText, onEditPdfText, images = [], activeImageId = null, onSelectImage, onUpdateImage, onDoneImage, onDeleteImage, onBeforeImageChange, textBoxes = [], activeTextBoxId = null, onSelectTextBox, locked = false, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onFontFamilyChange, detectedFonts = [], onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize = { width: 220, height: 64 }, placedTextSize = 16, placedTextColor = "#222222", isBold = false, isItalic = false, isUnderline = false, isTextEditing = true, fontFamily = "Helvetica" }: {
   pdf: PDFDocumentProxy;
   pageNumber: number;
   images?: PlacedImage[];
@@ -119,6 +120,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
   selectableTextItems?: ExtractedTextItem[];
   selectedPdfTextId?: string | null;
   onSelectPdfText?: (item: ExtractedTextItem) => void;
+  onEditPdfText?: (item: ExtractedTextItem) => void;
   onPlaceText?: (point: { x: number; y: number }) => void;
   onResizeText?: (size: { width: number; height: number }) => void;
   onTextChange?: (value: string) => void;
@@ -266,7 +268,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
     onPlaceText({ x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) });
   }}>
     <canvas ref={canvasRef} />
-    {!thumbnail && pageDimensions.width > 0 && selectableTextItems.filter(item => item.pageNumber === pageNumber).map(item => <button key={`select-text-${item.id}`} type="button" className={`pdf-text-select-hitbox ${selectedPdfTextId === item.id ? "selected" : ""}`} style={{ left: `${item.x / pageDimensions.width * 100}%`, bottom: `${item.y / pageDimensions.height * 100}%`, width: `${Math.max(item.width, 3) / pageDimensions.width * 100}%`, height: `${Math.max(item.height, 6) / pageDimensions.height * 100}%` }} onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); onSelectPdfText?.(item); }} aria-label={`Select PDF text: ${item.text.slice(0, 80)}`} title="Select this PDF text" />)}
+    {!thumbnail && pageDimensions.width > 0 && selectableTextItems.filter(item => item.pageNumber === pageNumber).map(item => <button key={`select-text-${item.id}`} type="button" className={`pdf-text-select-hitbox ${selectedPdfTextId === item.id ? "selected" : ""}`} style={{ left: `${item.x / pageDimensions.width * 100}%`, bottom: `${item.y / pageDimensions.height * 100}%`, width: `${Math.max(item.width, 3) / pageDimensions.width * 100}%`, height: `${Math.max(item.height, 6) / pageDimensions.height * 100}%` }} onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); onSelectPdfText?.(item); }} onDoubleClick={event => { event.stopPropagation(); onEditPdfText?.(item); }} aria-label={`Select PDF text: ${item.text.slice(0, 80)}`} title="Click to select · Double-click to edit text" />)}
     {!thumbnail && pageDimensions.width > 0 && searchHighlights.filter(item => item.pageNumber === pageNumber).flatMap(item => (item.matchRanges || [{ start: 0, end: item.text.length }]).map((range, matchIndex) => <div key={`search-${item.id}-${matchIndex}`} className="pdf-search-highlight" style={{ left: `${(item.x + (item.charOffsets?.[range.start] ?? item.width * range.start / Math.max(1, item.text.length))) / pageDimensions.width * 100}%`, bottom: `${item.y / pageDimensions.height * 100}%`, width: `${Math.max(((item.charOffsets?.[range.end] ?? item.width * range.end / Math.max(1, item.text.length)) - (item.charOffsets?.[range.start] ?? item.width * range.start / Math.max(1, item.text.length))), 2) / pageDimensions.width * 100}%`, height: `${Math.max(item.height, 6) / pageDimensions.height * 100}%` }} />))}
     {!thumbnail && pageDimensions.width > 0 && images.filter(image => image.pageNumber === pageNumber).map(image => {
       const active = image.id === activeImageId;
@@ -376,7 +378,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
   </div>;
 }
 
-export default function PdfViewer({ images, activeImageId, onSelectImage, onUpdateImage, onDoneImage, onDeleteImage, onBeforeImageChange, textBoxes, activeTextBoxId, onSelectTextBox, locked, pdfData, onPageCount, onTextItems, searchHighlights, selectableTextItems, selectedPdfTextId, onSelectPdfText, onFontAnalysis, detectedFonts, fontFamily, onFontFamilyChange, pageNumber, scale, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize, placedTextSize, placedTextColor, isBold, isItalic, isUnderline, isTextEditing }: Props) {
+export default function PdfViewer({ images, activeImageId, onSelectImage, onUpdateImage, onDoneImage, onDeleteImage, onBeforeImageChange, textBoxes, activeTextBoxId, onSelectTextBox, locked, pdfData, onPageCount, onTextItems, searchHighlights, selectableTextItems, selectedPdfTextId, onSelectPdfText, onEditPdfText, onFontAnalysis, detectedFonts, fontFamily, onFontFamilyChange, pageNumber, scale, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize, placedTextSize, placedTextColor, isBold, isItalic, isUnderline, isTextEditing }: Props) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -499,7 +501,7 @@ export default function PdfViewer({ images, activeImageId, onSelectImage, onUpda
   if (loading) return <div className="pdf-state">Loading PDF pages…</div>;
   if (error) return <div className="pdf-state pdf-state-error"><strong>Could not render this PDF</strong><span>{error}</span><small>Try another PDF or check that the file is not damaged or password-protected.</small></div>;
   if (!pdf) return null;
-  return <PdfCanvas pdf={pdf} searchHighlights={searchHighlights} selectableTextItems={selectableTextItems} selectedPdfTextId={selectedPdfTextId} onSelectPdfText={onSelectPdfText} onBeforeImageChange={onBeforeImageChange} images={images} activeImageId={activeImageId} onSelectImage={onSelectImage} onUpdateImage={onUpdateImage} onDoneImage={onDoneImage} onDeleteImage={onDeleteImage} textBoxes={textBoxes} activeTextBoxId={activeTextBoxId} onSelectTextBox={onSelectTextBox} locked={locked} pageNumber={pageNumber} scale={scale} onPlaceText={onPlaceText} onResizeText={onResizeText} onTextChange={onTextChange} onTextSizeChange={onTextSizeChange} onTextColorChange={onTextColorChange} fontFamily={fontFamily} onFontFamilyChange={onFontFamilyChange} detectedFonts={detectedFonts} onBoldChange={onBoldChange} onItalicChange={onItalicChange} onUnderlineChange={onUnderlineChange} onDoneEditing={onDoneEditing} onDeleteText={onDeleteText} onEditText={onEditText} placedText={placedText} placedAt={placedAt} boxSize={boxSize} placedTextSize={placedTextSize} placedTextColor={placedTextColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} />;
+  return <PdfCanvas pdf={pdf} searchHighlights={searchHighlights} selectableTextItems={selectableTextItems} selectedPdfTextId={selectedPdfTextId} onSelectPdfText={onSelectPdfText} onEditPdfText={onEditPdfText} onBeforeImageChange={onBeforeImageChange} images={images} activeImageId={activeImageId} onSelectImage={onSelectImage} onUpdateImage={onUpdateImage} onDoneImage={onDoneImage} onDeleteImage={onDeleteImage} textBoxes={textBoxes} activeTextBoxId={activeTextBoxId} onSelectTextBox={onSelectTextBox} locked={locked} pageNumber={pageNumber} scale={scale} onPlaceText={onPlaceText} onResizeText={onResizeText} onTextChange={onTextChange} onTextSizeChange={onTextSizeChange} onTextColorChange={onTextColorChange} fontFamily={fontFamily} onFontFamilyChange={onFontFamilyChange} detectedFonts={detectedFonts} onBoldChange={onBoldChange} onItalicChange={onItalicChange} onUnderlineChange={onUnderlineChange} onDoneEditing={onDoneEditing} onDeleteText={onDeleteText} onEditText={onEditText} placedText={placedText} placedAt={placedAt} boxSize={boxSize} placedTextSize={placedTextSize} placedTextColor={placedTextColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} />;
 }
 
 export function PdfThumbnail({ pdf, pageNumber, active, onClick }: {
