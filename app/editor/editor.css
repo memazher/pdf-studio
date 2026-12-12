@@ -836,3 +836,47 @@
 .pdf-search-panel button:disabled{opacity:.35;cursor:not-allowed}
 .pdf-search-highlight{position:absolute;z-index:3;background:rgba(255,220,55,.42);outline:1px solid rgba(224,165,0,.55);border-radius:2px;pointer-events:none}
 @media(max-width:700px){.pdf-search-panel{width:calc(100% - 16px);gap:5px;margin:8px auto;padding:7px}.pdf-search-panel input{font-size:16px;height:40px}.pdf-search-count{min-width:55px;font-size:10px}.pdf-search-panel button{flex-basis:36px;width:36px;height:38px}}
+
+
+/* Existing PDF text selection layer */
+.pdf-text-select-hitbox {
+  position: absolute;
+  z-index: 8;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  cursor: text;
+  touch-action: manipulation;
+}
+.pdf-text-select-hitbox:hover,
+.pdf-text-select-hitbox.selected {
+  border-color: rgba(37, 99, 235, .75);
+  background: rgba(59, 130, 246, .12);
+}
+.pdf-text-select-hitbox:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+}
+.pdf-text-selection-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  margin: 0 0 10px;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-size: 13px;
+}
+.pdf-text-selection-panel > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pdf-text-selection-value { overflow-wrap: anywhere; color: #1f2937; }
+.pdf-text-selection-panel button { flex: 0 0 auto; border: 0; background: transparent; color: #1d4ed8; font: inherit; cursor: pointer; }
+@media (max-width: 700px) {
+  .pdf-text-selection-panel { align-items: flex-start; padding: 9px 11px; }
+  .pdf-text-selection-panel button { font-size: 12px; }
+}
