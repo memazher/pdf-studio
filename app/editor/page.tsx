@@ -1,5 +1,6 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -308,12 +309,18 @@ export default function EditorPage() {
         <button onClick={() => imageInputRef.current?.click()} disabled={isExported} title="Add an image"><ImageIcon size={16} /> Image</button>
         <div className="add-page-control">
           <button className="add-page-button" onClick={() => setShowAddPageMenu(value => !value)} disabled={isExported} aria-expanded={showAddPageMenu} aria-haspopup="menu" title="Add a blank page"><FilePlus size={16} /> Add Page <ChevronDown size={14} /></button>
-          {showAddPageMenu && <div className="add-page-menu" role="menu" aria-label="Blank page placement">
-            <strong>Insert blank page</strong>
-            <button role="menuitem" onClick={() => void addBlankPage("before")}><ChevronLeft size={16} /> Before current page</button>
-            <button role="menuitem" onClick={() => void addBlankPage("after")}><ChevronRight size={16} /> After current page</button>
-            <button role="menuitem" onClick={() => void addBlankPage("end")}><FilePlus size={16} /> At end of document</button>
-          </div>}
+          {showAddPageMenu && typeof document !== "undefined" && createPortal(
+            <div className="add-page-menu-backdrop" onClick={() => setShowAddPageMenu(false)}>
+              <div className="add-page-menu" role="menu" aria-label="Blank page placement" onClick={event => event.stopPropagation()}>
+                <strong>Insert blank page</strong>
+                <button role="menuitem" onClick={() => void addBlankPage("before")}><ChevronLeft size={18} /> Before current page</button>
+                <button role="menuitem" onClick={() => void addBlankPage("after")}><ChevronRight size={18} /> After current page</button>
+                <button role="menuitem" onClick={() => void addBlankPage("end")}><FilePlus size={18} /> At end of document</button>
+                <button className="add-page-cancel" role="menuitem" onClick={() => setShowAddPageMenu(false)}>Cancel</button>
+              </div>
+            </div>,
+            document.body
+          )}
         </div>
         <button onClick={undo} disabled={isExported || !canUndo} title="Undo (Ctrl+Z)" aria-label="Undo"><Undo2 size={16} /> Undo</button>
         <button onClick={redo} disabled={isExported || !canRedo} title="Redo (Ctrl+Y)" aria-label="Redo"><Redo2 size={16} /> Redo</button>
