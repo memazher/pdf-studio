@@ -260,12 +260,27 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, images = [], act
             if (gesture.edge === "bottom") cropHeight = Math.max(min, Math.min(1 - gesture.cropY, gesture.cropHeight + dy * gesture.cropHeight));
             onUpdateImage?.(image.id, { cropX, cropY, cropWidth, cropHeight });
           } else if (gesture.mode === "resize" && gesture.corner) {
-            const sx = gesture.corner.includes("r") ? 1 : -1; const sy = gesture.corner.includes("b") ? -1 : 1;
-            const proposedW = Math.max(40, gesture.width + dx * gesture.width * sx);
-            const proposedH = Math.max(40, gesture.height + dy * gesture.height * sy);
-            const factor = Math.max(0.15, Math.abs(proposedW / gesture.width - 1) >= Math.abs(proposedH / gesture.height - 1) ? proposedW / gesture.width : proposedH / gesture.height);
-            const width = gesture.width * factor; const height = gesture.height * factor;
-            onUpdateImage?.(image.id, { width, height, x: gesture.corner.includes("l") ? gesture.x + gesture.width - width : gesture.x, y: gesture.corner.includes("t") ? gesture.y + gesture.height - height : gesture.y });
+            const pageRect = canvasWrapRef.current?.getBoundingClientRect();
+            if (!pageRect || !pageDimensions.width || !pageDimensions.height) return;
+            const deltaX = (event.clientX - gesture.startX) * pageDimensions.width / pageRect.width;
+            const deltaY = (event.clientY - gesture.startY) * pageDimensions.height / pageRect.height;
+            const sx = gesture.corner.includes("r") ? 1 : -1;
+            const sy = gesture.corner.includes("b") ? 1 : -1;
+            const requestedFactor = 1 + ((sx * deltaX / gesture.width) + (sy * deltaY / gesture.height)) / 2;
+            const anchorX = gesture.corner.includes("l") ? gesture.x + gesture.width : gesture.x;
+            const anchorY = gesture.corner.includes("b") ? gesture.y + gesture.height : gesture.y;
+            const maxWidth = gesture.corner.includes("l") ? anchorX : pageDimensions.width - anchorX;
+            const maxHeight = gesture.corner.includes("b") ? anchorY : pageDimensions.height - anchorY;
+            const minFactor = Math.max(40 / gesture.width, 40 / gesture.height);
+            const maxFactor = Math.max(minFactor, Math.min(maxWidth / gesture.width, maxHeight / gesture.height));
+            const factor = Math.max(minFactor, Math.min(maxFactor, requestedFactor));
+            const width = gesture.width * factor;
+            const height = gesture.height * factor;
+            onUpdateImage?.(image.id, {
+              width, height,
+              x: gesture.corner.includes("l") ? anchorX - width : anchorX,
+              y: gesture.corner.includes("b") ? anchorY - height : anchorY,
+            });
           }
           return;
         }
@@ -277,6 +292,8 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, images = [], act
         {active && !locked && cropMode && (["left", "right", "top", "bottom"] as const).map(edge => <div key={edge} className={`pdf-image-handle crop-handle crop-${edge}`} role="slider" aria-label={`Crop ${edge} edge`} onPointerDown={event => { event.stopPropagation(); const parent = event.currentTarget.parentElement; if (!parent) return; imageGestureRef.current = { id: image.id, mode: "crop", edge, startX: event.clientX, startY: event.clientY, cropX: image.cropX, cropY: image.cropY, cropWidth: image.cropWidth, cropHeight: image.cropHeight, x: image.x, y: image.y, width: image.width, height: image.height }; parent.setPointerCapture(event.pointerId); }} />)}
         {active && !locked && !cropMode && (["tl", "tr", "bl", "br"] as const).map(corner => <div key={corner} className={`pdf-image-handle resize-handle resize-${corner}`} role="slider" aria-label="Resize image" onPointerDown={event => { event.stopPropagation(); const parent = event.currentTarget.parentElement; if (!parent) return; imageGestureRef.current = { id: image.id, mode: "resize", corner, startX: event.clientX, startY: event.clientY, cropX: image.cropX, cropY: image.cropY, cropWidth: image.cropWidth, cropHeight: image.cropHeight, x: image.x, y: image.y, width: image.width, height: image.height }; parent.setPointerCapture(event.pointerId); }} />)}
         {active && !locked && <div className="pdf-image-toolbar" onPointerDown={event => event.stopPropagation()}>
+          <button title="Decrease image size" aria-label="Decrease image size" onClick={() => { const centerX = image.x + image.width / 2; const centerY = image.y + image.height / 2; const factor = Math.max(40 / image.width, 40 / image.height, 0.9); const width = image.width * factor; const height = image.height * factor; onUpdateImage?.(image.id, { width, height, x: centerX - width / 2, y: centerY - height / 2 }); }}>−</button>
+          <button title="Increase image size" aria-label="Increase image size" onClick={() => { const centerX = image.x + image.width / 2; const centerY = image.y + image.height / 2; const maxFactor = Math.max(0.1, Math.min((centerX * 2) / image.width, ((pageDimensions.width - centerX) * 2) / image.width, (centerY * 2) / image.height, ((pageDimensions.height - centerY) * 2) / image.height)); const factor = Math.min(1.1, maxFactor); const width = image.width * factor; const height = image.height * factor; onUpdateImage?.(image.id, { width, height, x: centerX - width / 2, y: centerY - height / 2 }); }}>＋</button>
           <button title="Crop mode" aria-label="Toggle crop mode" className={cropMode ? "selected" : ""} onClick={() => setCropMode(value => !value)}>✂</button>
           <select aria-label="Image colour filter" value={image.filter} onChange={e => onUpdateImage?.(image.id, { filter: e.target.value as PlacedImage["filter"] })}><option value="none">◉</option><option value="grayscale">Gray</option><option value="bw">B/W</option><option value="sepia">Sepia</option><option value="vivid">Color+</option></select>
           <button title="Reset crop" aria-label="Reset crop" onClick={() => onUpdateImage?.(image.id, { cropX: 0, cropY: 0, cropWidth: 1, cropHeight: 1 })}>↺</button><button title="Done" aria-label="Done" onClick={() => { setCropMode(false); onDoneImage?.(); }}>✓</button><button title="Delete" aria-label="Delete image" onClick={onDeleteImage}>⌫</button>
