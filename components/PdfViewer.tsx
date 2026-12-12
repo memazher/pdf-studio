@@ -24,14 +24,24 @@ type Props = {
   onTextChange: (value: string) => void;
   onTextSizeChange: (value: number) => void;
   onTextColorChange: (value: string) => void;
+  onBoldChange: (value: boolean) => void;
+  onItalicChange: (value: boolean) => void;
+  onUnderlineChange: (value: boolean) => void;
+  onDoneEditing: () => void;
+  onDeleteText: () => void;
+  onEditText: () => void;
   placedText: string;
   placedAt: { x: number; y: number } | null;
   boxSize: { width: number; height: number };
   placedTextSize: number;
   placedTextColor: string;
+  isBold: boolean;
+  isItalic: boolean;
+  isUnderline: boolean;
+  isTextEditing: boolean;
 };
 
-function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, placedText, placedAt, boxSize = { width: 220, height: 64 }, placedTextSize = 16, placedTextColor = "#222222" }: {
+function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize = { width: 220, height: 64 }, placedTextSize = 16, placedTextColor = "#222222", isBold = false, isItalic = false, isUnderline = false, isTextEditing = true }: {
   pdf: PDFDocumentProxy;
   pageNumber: number;
   scale: number;
@@ -41,11 +51,21 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
   onTextChange?: (value: string) => void;
   onTextSizeChange?: (value: number) => void;
   onTextColorChange?: (value: string) => void;
+  onBoldChange?: (value: boolean) => void;
+  onItalicChange?: (value: boolean) => void;
+  onUnderlineChange?: (value: boolean) => void;
+  onDoneEditing?: () => void;
+  onDeleteText?: () => void;
+  onEditText?: () => void;
   placedText?: string;
   placedAt?: { x: number; y: number } | null;
   boxSize?: { width: number; height: number };
   placedTextSize?: number;
   placedTextColor?: string;
+  isBold?: boolean;
+  isItalic?: boolean;
+  isUnderline?: boolean;
+  isTextEditing?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [error, setError] = useState("");
@@ -101,15 +121,15 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
   }}>
     <canvas ref={canvasRef} />
     {!thumbnail && placedAt && pageDimensions.width > 0 && <div className="pdf-floating-textbox" style={{ left: `${(placedAt.x / pageDimensions.width) * 100}%`, bottom: `${(placedAt.y / pageDimensions.height) * 100}%`, width: `${(boxSize.width / pageDimensions.width) * 100}%`, height: `${(boxSize.height / pageDimensions.height) * 100}%` }}>
-      <div className="pdf-floating-textbox-bar"><span className="pdf-floating-drag-handle" onPointerDown={(event) => { event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId); dragRef.current = { x: placedAt.x, y: placedAt.y, startX: event.clientX, startY: event.clientY, mode: "move" }; }} title="Drag to move">⠿ Move</span><label>Size <input aria-label="Floating text font size" type="number" min="6" max="96" value={placedTextSize} onPointerDown={(event) => event.stopPropagation()} onChange={(event) => onTextSizeChange?.(Math.min(96, Math.max(6, Number(event.target.value) || 6)))} /></label><label>Colour <input aria-label="Floating text colour" type="color" value={placedTextColor} onPointerDown={(event) => event.stopPropagation()} onChange={(event) => onTextColorChange?.(event.target.value)} /></label></div>
-      <textarea className="pdf-floating-textbox-input" value={placedText || ""} onChange={(event) => onTextChange?.(event.target.value)} placeholder="Type here…" style={{ fontSize: `${placedTextSize * displayScale}px`, color: placedTextColor, WebkitTextFillColor: placedTextColor }} aria-label="Text box content" />
+      <div className="pdf-floating-textbox-bar"><span className="pdf-floating-drag-handle" onPointerDown={(event) => { event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId); dragRef.current = { x: placedAt.x, y: placedAt.y, startX: event.clientX, startY: event.clientY, mode: "move" }; }} title="Drag to move">⠿ Move</span><label>Size <input aria-label="Floating text font size" type="number" min="6" max="96" value={placedTextSize} onPointerDown={(event) => event.stopPropagation()} onChange={(event) => onTextSizeChange?.(Math.min(96, Math.max(6, Number(event.target.value) || 6)))} /></label><label>Colour <input aria-label="Floating text colour" type="color" value={placedTextColor} onPointerDown={(event) => event.stopPropagation()} onChange={(event) => onTextColorChange?.(event.target.value)} /></label><button type="button" className={isBold ? "format-active" : ""} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onBoldChange?.(!isBold); }} aria-label="Bold" aria-pressed={isBold}><b>B</b></button><button type="button" className={isItalic ? "format-active" : ""} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onItalicChange?.(!isItalic); }} aria-label="Italic" aria-pressed={isItalic}><i>I</i></button><button type="button" className={isUnderline ? "format-active" : ""} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onUnderlineChange?.(!isUnderline); }} aria-label="Underline" aria-pressed={isUnderline}><u>U</u></button>{isTextEditing ? <button type="button" className="format-done" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onDoneEditing?.(); }}>Done</button> : <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onEditText?.(); }}>Edit</button>}<button type="button" className="format-delete" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onDeleteText?.(); }}>×</button></div>
+      {isTextEditing ? <textarea className="pdf-floating-textbox-input" value={placedText || ""} onChange={(event) => onTextChange?.(event.target.value)} placeholder="Type here…" style={{ fontSize: `${placedTextSize * displayScale}px`, color: placedTextColor, WebkitTextFillColor: placedTextColor, fontWeight: isBold ? 700 : 400, fontStyle: isItalic ? "italic" : "normal", textDecoration: isUnderline ? "underline" : "none" }} aria-label="Text box content" /> : <div className="pdf-floating-textbox-preview" onClick={(event) => { event.stopPropagation(); onEditText?.(); }} style={{ fontSize: `${placedTextSize * displayScale}px`, color: placedTextColor, fontWeight: isBold ? 700 : 400, fontStyle: isItalic ? "italic" : "normal", textDecoration: isUnderline ? "underline" : "none" }}>{placedText || <span className="pdf-empty-text-hint">No text yet — choose Edit</span>}</div>}
       <div className="pdf-floating-resize" onPointerDown={(event) => { event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId); dragRef.current = { x: boxSize.width, y: boxSize.height, startX: event.clientX, startY: event.clientY, mode: "resize" }; }} />
     </div>}
     {error && <span className="pdf-render-error">{error}</span>}
   </div>;
 }
 
-export default function PdfViewer({ pdfData, onPageCount, onTextItems, pageNumber, scale, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, placedText, placedAt, boxSize, placedTextSize, placedTextColor }: Props) {
+export default function PdfViewer({ pdfData, onPageCount, onTextItems, pageNumber, scale, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize, placedTextSize, placedTextColor, isBold, isItalic, isUnderline, isTextEditing }: Props) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -172,7 +192,7 @@ export default function PdfViewer({ pdfData, onPageCount, onTextItems, pageNumbe
   if (loading) return <div className="pdf-state">Loading PDF pages…</div>;
   if (error) return <div className="pdf-state pdf-state-error"><strong>Could not render this PDF</strong><span>{error}</span><small>Try another PDF or check that the file is not damaged or password-protected.</small></div>;
   if (!pdf) return null;
-  return <PdfCanvas pdf={pdf} pageNumber={pageNumber} scale={scale} onPlaceText={onPlaceText} onResizeText={onResizeText} onTextChange={onTextChange} onTextSizeChange={onTextSizeChange} onTextColorChange={onTextColorChange} placedText={placedText} placedAt={placedAt} boxSize={boxSize} placedTextSize={placedTextSize} placedTextColor={placedTextColor} />;
+  return <PdfCanvas pdf={pdf} pageNumber={pageNumber} scale={scale} onPlaceText={onPlaceText} onResizeText={onResizeText} onTextChange={onTextChange} onTextSizeChange={onTextSizeChange} onTextColorChange={onTextColorChange} onBoldChange={onBoldChange} onItalicChange={onItalicChange} onUnderlineChange={onUnderlineChange} onDoneEditing={onDoneEditing} onDeleteText={onDeleteText} onEditText={onEditText} placedText={placedText} placedAt={placedAt} boxSize={boxSize} placedTextSize={placedTextSize} placedTextColor={placedTextColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} />;
 }
 
 export function PdfThumbnail({ pdf, pageNumber, active, onClick }: {
