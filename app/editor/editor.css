@@ -25,5 +25,15 @@
 .pdf-floating-textbox-bar input[type="number"] { width:42px; height:23px; padding:2px 3px; border:1px solid #b8d0c2; border-radius:4px; background:#fff; color:#17221f; font:11px Arial,sans-serif; }
 .pdf-floating-textbox-bar input[type="color"] { width:27px; height:23px; padding:1px; border:1px solid #b8d0c2; border-radius:4px; background:#fff; cursor:pointer; }
 .pdf-floating-drag-handle { padding:5px 3px; cursor:move; touch-action:none; white-space:nowrap; font-weight:700; }
-.pdf-floating-textbox-input { display:block; width:100%; height:100%; padding:2px 4px; border:0; outline:0; resize:none; background:transparent; color:var(--pdf-text-color, #222222) !important; -webkit-text-fill-color:var(--pdf-text-color, #222222) !important; font-family:Helvetica,Arial,sans-serif; line-height:1.2; white-space:pre-wrap; overflow:auto; }
+.pdf-floating-textbox-input { display:block; width:100%; height:100%; padding:2px 4px; border:0; outline:0; resize:none; background:transparent; font-family:Helvetica,Arial,sans-serif; line-height:1.2; white-space:pre-wrap; overflow:auto; }
+.pdf-floating-textbox-preview { width:100%; height:100%; padding:2px 4px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font-family:Helvetica,Arial,sans-serif; line-height:1.2; cursor:text; }
+.pdf-empty-text-hint { color:#89958e; font-size:11px; font-style:italic; }
 .pdf-floating-resize { position:absolute; right:-5px; bottom:-5px; width:11px; height:11px; border:1px solid #fff; border-radius:2px; background:#16815f; cursor:nwse-resize; touch-action:none; }
+
+.pdf-floating-textbox-bar button, .text-format-controls button { min-width:25px; height:24px; padding:2px 6px; border:1px solid #b8d0c2; border-radius:4px; color:#245b46; background:#fff; font:11px Arial,sans-serif; cursor:pointer; }
+.pdf-floating-textbox-bar button.format-active, .text-format-controls button.format-active { color:#fff; border-color:#12664e; background:#12664e; }
+.pdf-floating-textbox-bar button.format-done, .text-format-controls button:not(.format-delete) { font-weight:600; }
+.pdf-floating-textbox-bar button.format-delete, .text-format-controls button.format-delete { color:#a32929; border-color:#e5bcbc; background:#fff7f7; }
+.pdf-floating-textbox-bar button:disabled, .text-format-controls button:disabled { opacity:.45; cursor:not-allowed; }
+.text-format-controls { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:10px 0; }
+.pdf-floating-textbox-bar { min-width:0; max-width:min(94vw, 560px); flex-wrap:wrap; gap:5px; }
