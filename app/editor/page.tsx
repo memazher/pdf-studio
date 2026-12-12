@@ -156,6 +156,7 @@ export default function EditorPage() {
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(downloadUrl);
+      setTextBoxes(boxesToExport);
       setIsExported(true);
       setPlacedAt(null);
       setIsTextEditing(false);
