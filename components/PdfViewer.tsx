@@ -510,7 +510,7 @@ export function PageOrganizer({ pdfData, pageCount, currentPage, onClose, onGoTo
       <div className={`page-organizer-pages ${view}`}>
         {pages.map((n, index) => <article key={`${n}-${index}`} className={`page-organizer-card ${selected.includes(n) ? "selected" : ""} ${currentPage === n ? "current" : ""}`} draggable onDragStart={() => { setDragged(n); if (!selected.includes(n)) setSelected([n]); }} onDragOver={e => e.preventDefault()} onDrop={() => move(n)} onClick={() => toggle(n)}>
           <label onClick={e => e.stopPropagation()}><input type="checkbox" checked={selected.includes(n)} onChange={() => toggle(n)} /><span>Page {n}</span></label>
-          <button className="page-organizer-preview" onClick={e => { e.stopPropagation(); onGoToPage(n); }} title={`Go to page ${n}`}>{pdf ? <PdfThumbnail pdf={pdf} pageNumber={n} active={currentPage === n} onClick={() => onGoToPage(n)} /> : <span className="page-organizer-loading">Loading…</span>}</button>
+          <div className="page-organizer-preview" title={`Go to page ${n}`}>{pdf ? <PdfThumbnail pdf={pdf} pageNumber={n} active={currentPage === n} onClick={() => onGoToPage(n)} /> : <span className="page-organizer-loading">Loading…</span>}</div>
           <small>Position {index + 1}</small>
         </article>)}
       </div>
