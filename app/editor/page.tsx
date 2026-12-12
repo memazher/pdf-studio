@@ -48,7 +48,7 @@ export default function EditorPage() {
     const currentBoxes = [...textBoxes];
     if (placedAt && activeTextBoxId) {
       const draft: PlacedTextBox = { id: activeTextBoxId, pageNumber, text: newText, x: placedAt.x, y: placedAt.y, width: boxSize.width, height: boxSize.height, fontSize, color: textColor, bold: isBold, italic: isItalic, underline: isUnderline, fontFamily };
-      return { textBoxes: [...currentBoxes.filter((box) => box.id !== activeTextBoxId), draft], images: [...images], pdfBytes: new Uint8Array(pdfBytes || []), pageCount };
+      return { textBoxes: [...currentBoxes.filter((box) => box.id !== activeTextBoxId), draft], images: [...images], pdfBytes: pdfBytes || new Uint8Array(), pageCount };
     }
     return { textBoxes: currentBoxes, images: [...images], pdfBytes: new Uint8Array(pdfBytes || []), pageCount };
   }, [textBoxes, images, pdfBytes, pageCount, placedAt, activeTextBoxId, pageNumber, newText, boxSize, fontSize, textColor, isBold, isItalic, isUnderline, fontFamily]);
