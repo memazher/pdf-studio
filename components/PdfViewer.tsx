@@ -47,7 +47,7 @@ type Props = {
   isTextEditing: boolean;
 };
 
-function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onFontFamilyChange, onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize = { width: 220, height: 64 }, placedTextSize = 16, placedTextColor = "#222222", isBold = false, isItalic = false, isUnderline = false, isTextEditing = true, fontFamily = "Helvetica" }: {
+function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onFontFamilyChange, detectedFonts = [], onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize = { width: 220, height: 64 }, placedTextSize = 16, placedTextColor = "#222222", isBold = false, isItalic = false, isUnderline = false, isTextEditing = true, fontFamily = "Helvetica" }: {
   pdf: PDFDocumentProxy;
   pageNumber: number;
   scale: number;
@@ -59,6 +59,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
   onTextColorChange?: (value: string) => void;
   fontFamily?: string;
   onFontFamilyChange?: (value: string) => void;
+  detectedFonts?: DetectedPdfFont[];
   onBoldChange?: (value: boolean) => void;
   onItalicChange?: (value: boolean) => void;
   onUnderlineChange?: (value: boolean) => void;
@@ -246,7 +247,7 @@ export default function PdfViewer({ pdfData, onPageCount, onTextItems, onFontAna
             if (!entry.fontData && embeddedData) entry.fontData = embeddedData;
             entry.count += 1;
             entry.pages.add(pageNo);
-            fonts.set(name, entry);
+            fonts.set(item.fontName, entry);
           }
         }
         if (!cancelled) onFontAnalysis(Array.from(fonts, ([id, value]) => ({ id, name: value.name, count: value.count, pages: Array.from(value.pages).sort((a, b) => a - b), fontData: value.fontData })).sort((a, b) => b.count - a.count));
@@ -291,7 +292,7 @@ export default function PdfViewer({ pdfData, onPageCount, onTextItems, onFontAna
   if (loading) return <div className="pdf-state">Loading PDF pages…</div>;
   if (error) return <div className="pdf-state pdf-state-error"><strong>Could not render this PDF</strong><span>{error}</span><small>Try another PDF or check that the file is not damaged or password-protected.</small></div>;
   if (!pdf) return null;
-  return <PdfCanvas pdf={pdf} pageNumber={pageNumber} scale={scale} onPlaceText={onPlaceText} onResizeText={onResizeText} onTextChange={onTextChange} onTextSizeChange={onTextSizeChange} onTextColorChange={onTextColorChange} fontFamily={fontFamily} onFontFamilyChange={onFontFamilyChange} onBoldChange={onBoldChange} onItalicChange={onItalicChange} onUnderlineChange={onUnderlineChange} onDoneEditing={onDoneEditing} onDeleteText={onDeleteText} onEditText={onEditText} placedText={placedText} placedAt={placedAt} boxSize={boxSize} placedTextSize={placedTextSize} placedTextColor={placedTextColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} />;
+  return <PdfCanvas pdf={pdf} pageNumber={pageNumber} scale={scale} onPlaceText={onPlaceText} onResizeText={onResizeText} onTextChange={onTextChange} onTextSizeChange={onTextSizeChange} onTextColorChange={onTextColorChange} fontFamily={fontFamily} onFontFamilyChange={onFontFamilyChange} detectedFonts={detectedFonts} onBoldChange={onBoldChange} onItalicChange={onItalicChange} onUnderlineChange={onUnderlineChange} onDoneEditing={onDoneEditing} onDeleteText={onDeleteText} onEditText={onEditText} placedText={placedText} placedAt={placedAt} boxSize={boxSize} placedTextSize={placedTextSize} placedTextColor={placedTextColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} />;
 }
 
 export function PdfThumbnail({ pdf, pageNumber, active, onClick }: {
