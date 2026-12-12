@@ -149,9 +149,9 @@ export default function EditorPage() {
       if (placedAt) finishTextEditing();
       const pdfDoc = await PDFDocument.load(new Uint8Array(pdfBytes));
       const currentIndex = Math.max(0, Math.min(pageNumber - 1, pdfDoc.getPageCount() - 1));
-      const referencePage = pdfDoc.getPage(currentIndex);
-      const { width, height } = referencePage.getSize();
       const insertIndex = placement === "before" ? currentIndex : placement === "after" ? currentIndex + 1 : pdfDoc.getPageCount();
+      const referencePage = pdfDoc.getPage(placement === "end" ? pdfDoc.getPageCount() - 1 : currentIndex);
+      const { width, height } = referencePage.getSize();
       pushHistory();
       pdfDoc.insertPage(insertIndex, [width, height]);
       const saved = await pdfDoc.save();
