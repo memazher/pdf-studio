@@ -254,7 +254,7 @@ export default function EditorPage() {
   const handlePageCount = useCallback((count: number) => setPageCount(count), []);
   const handleTextItems = useCallback((items: ExtractedTextItem[]) => setExtractedTextItems(items), []);
   const searchResults = searchQuery.trim()
-    ? extractedTextItems.map(item => {
+    ? extractedTextItems.flatMap(item => {
         const query = searchQuery.trim().toLocaleLowerCase();
         const source = item.text.toLocaleLowerCase();
         const matchRanges: { start: number; end: number }[] = [];
@@ -265,8 +265,8 @@ export default function EditorPage() {
           matchRanges.push({ start: found, end: found + query.length });
           from = found + Math.max(1, query.length);
         }
-        return matchRanges.length ? { ...item, matchRanges } : null;
-      }).filter((item): item is ExtractedTextItem => item !== null)
+        return matchRanges.length ? [{ ...item, matchRanges }] : [];
+      })
     : [];
   const navigateSearchResult = (direction: number) => {
     if (!searchResults.length) return;
