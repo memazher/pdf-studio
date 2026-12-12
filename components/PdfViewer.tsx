@@ -261,8 +261,8 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, images = [], act
             onUpdateImage?.(image.id, { cropX, cropY, cropWidth, cropHeight });
           } else if (gesture.mode === "resize" && gesture.corner) {
             const sx = gesture.corner.includes("r") ? 1 : -1; const sy = gesture.corner.includes("b") ? -1 : 1;
-            const proposedW = Math.max(40, gesture.width + dx * pageDimensions.width * sx);
-            const proposedH = Math.max(40, gesture.height + dy * pageDimensions.height * sy);
+            const proposedW = Math.max(40, gesture.width + dx * gesture.width * sx);
+            const proposedH = Math.max(40, gesture.height + dy * gesture.height * sy);
             const factor = Math.max(0.15, Math.abs(proposedW / gesture.width - 1) >= Math.abs(proposedH / gesture.height - 1) ? proposedW / gesture.width : proposedH / gesture.height);
             const width = gesture.width * factor; const height = gesture.height * factor;
             onUpdateImage?.(image.id, { width, height, x: gesture.corner.includes("l") ? gesture.x + gesture.width - width : gesture.x, y: gesture.corner.includes("t") ? gesture.y + gesture.height - height : gesture.y });
