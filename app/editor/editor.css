@@ -760,3 +760,17 @@
   .pdf-image-handle.resize-bl { left: -11px; bottom: -11px; }
   .pdf-image-handle.resize-br { right: -11px; bottom: -11px; }
 }
+
+
+/* Add blank page placement menu */
+.add-page-control { position:relative; display:inline-flex; flex:0 0 auto; }
+.editor-toolbar .add-page-button { color:#12664e; border-color:#d7e8dc; background:#f0f7f2; white-space:nowrap; }
+.add-page-menu { position:absolute; top:calc(100% + 7px); left:0; z-index:80; display:flex; flex-direction:column; gap:4px; width:220px; padding:9px; border:1px solid #dce8df; border-radius:10px; background:#fff; box-shadow:0 8px 28px #17221f24; }
+.add-page-menu strong { padding:4px 7px 7px; color:#245b46; font-size:12px; }
+.editor-toolbar .add-page-menu button { display:flex; width:100%; min-height:40px; align-items:center; justify-content:flex-start; gap:9px; padding:8px; border:0; border-radius:7px; color:#40534a; background:#f7faf8; text-align:left; font-size:12px; }
+.editor-toolbar .add-page-menu button:hover { color:#12664e; background:#edf6f0; }
+@media(max-width:700px) {
+  .add-page-menu { position:fixed; top:auto; left:12px; right:12px; bottom:12px; width:auto; padding:14px; border-radius:16px; box-shadow:0 10px 40px #17221f45; }
+  .add-page-menu strong { padding:4px 8px 10px; font-size:14px; }
+  .editor-toolbar .add-page-menu button { min-height:48px; font-size:14px; }
+}
