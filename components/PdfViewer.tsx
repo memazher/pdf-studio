@@ -68,10 +68,21 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
   isTextEditing?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const canvasWrapRef = useRef<HTMLDivElement>(null);
+  const [availableWidth, setAvailableWidth] = useState(0);
   const [error, setError] = useState("");
   const [pageDimensions, setPageDimensions] = useState({ width: 0, height: 0 });
   const [displayScale, setDisplayScale] = useState(1);
   const dragRef = useRef<{ x: number; y: number; startX: number; startY: number; mode: "move" | "resize" } | null>(null);
+
+  useEffect(() => {
+    const container = canvasWrapRef.current?.parentElement;
+    if (!container) return;
+    const observer = new ResizeObserver((entries) => setAvailableWidth(entries[0]?.contentRect.width ?? container.clientWidth));
+    observer.observe(container);
+    setAvailableWidth(container.clientWidth);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -83,7 +94,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
         if (cancelled || !canvasRef.current) return;
         const baseViewport = page.getViewport({ scale: 1 });
         setPageDimensions({ width: baseViewport.width, height: baseViewport.height });
-        const targetWidth = thumbnail ? 112 : Math.min(1000, Math.max(320, window.innerWidth - 470));
+        const targetWidth = thumbnail ? 112 : Math.min(1000, Math.max(280, (availableWidth || window.innerWidth) - 24));
         const fitScale = targetWidth / baseViewport.width;
         const viewport = page.getViewport({ scale: thumbnail ? fitScale : fitScale * scale });
         setDisplayScale(viewport.width / baseViewport.width);
@@ -104,9 +115,9 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
     }
     void draw();
     return () => { cancelled = true; renderTask?.cancel(); };
-  }, [pdf, pageNumber, scale, thumbnail]);
+  }, [pdf, pageNumber, scale, thumbnail, availableWidth]);
 
-  return <div className={thumbnail ? "pdf-thumb-canvas" : "pdf-page-canvas"} onPointerMove={(event) => {
+  return <div ref={canvasWrapRef} className={thumbnail ? "pdf-thumb-canvas" : "pdf-page-canvas"} onPointerMove={(event) => {
     if (!dragRef.current || thumbnail || !pageDimensions.width || !pageDimensions.height) return;
     const dx = (event.clientX - dragRef.current.startX) / displayScale;
     const dy = (event.clientY - dragRef.current.startY) / displayScale;
