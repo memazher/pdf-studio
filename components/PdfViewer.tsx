@@ -48,6 +48,7 @@ export type ExtractedTextItem = {
   fontName: string;
   fontFamily: string;
   fontSize: number;
+  letterSpacing?: number;
   matchRanges?: { start: number; end: number }[];
   charOffsets?: number[];
 };
@@ -268,7 +269,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
     onPlaceText({ x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) });
   }}>
     <canvas ref={canvasRef} />
-    {!thumbnail && pageDimensions.width > 0 && selectableTextItems.filter(item => item.pageNumber === pageNumber).map(item => <div key={`select-text-${item.id}`} tabIndex={0} className={`pdf-text-select-hitbox ${selectedPdfTextId === item.id ? "selected" : ""}`} style={{ left: `${item.x / pageDimensions.width * 100}%`, bottom: `${item.y / pageDimensions.height * 100}%`, width: `${Math.max(item.width, 3) / pageDimensions.width * 100}%`, height: `${Math.max(item.height, 6) / pageDimensions.height * 100}%`, fontSize: `${Math.max(8, item.fontSize * displayScale)}px`, lineHeight: `${Math.max(6, item.height * displayScale)}px`, fontFamily: item.fontFamily || "Arial", fontKerning: "none" }} onClick={event => { event.stopPropagation(); onSelectPdfText?.(item); }} onDoubleClick={event => { event.stopPropagation(); onEditPdfText?.(item); }} aria-label={`Select PDF text: ${item.text.slice(0, 80)}`} title="Drag or long-press to select text · Double-click to edit">{item.text}</div>)}
+    {!thumbnail && pageDimensions.width > 0 && selectableTextItems.filter(item => item.pageNumber === pageNumber).map(item => <div key={`select-text-${item.id}`} tabIndex={0} className={`pdf-text-select-hitbox ${selectedPdfTextId === item.id ? "selected" : ""}`} style={{ left: `${item.x / pageDimensions.width * 100}%`, bottom: `${item.y / pageDimensions.height * 100}%`, width: `${Math.max(item.width, 3) / pageDimensions.width * 100}%`, height: `${Math.max(item.height, 6) / pageDimensions.height * 100}%`, fontSize: `${Math.max(8, item.fontSize * displayScale)}px`, lineHeight: `${Math.max(6, item.height * displayScale)}px`, fontFamily: item.fontFamily || "Arial", letterSpacing: `${(item.letterSpacing || 0) * displayScale}px`, fontKerning: "none" }} onClick={event => { event.stopPropagation(); onSelectPdfText?.(item); }} onDoubleClick={event => { event.stopPropagation(); onEditPdfText?.(item); }} aria-label={`Select PDF text: ${item.text.slice(0, 80)}`} title="Drag or long-press to select text · Double-click to edit">{item.text}</div>)}
     {!thumbnail && pageDimensions.width > 0 && searchHighlights.filter(item => item.pageNumber === pageNumber).flatMap(item => (item.matchRanges || [{ start: 0, end: item.text.length }]).map((range, matchIndex) => <div key={`search-${item.id}-${matchIndex}`} className="pdf-search-highlight" style={{ left: `${(item.x + (item.charOffsets?.[range.start] ?? item.width * range.start / Math.max(1, item.text.length))) / pageDimensions.width * 100}%`, bottom: `${item.y / pageDimensions.height * 100}%`, width: `${Math.max(((item.charOffsets?.[range.end] ?? item.width * range.end / Math.max(1, item.text.length)) - (item.charOffsets?.[range.start] ?? item.width * range.start / Math.max(1, item.text.length))), 2) / pageDimensions.width * 100}%`, height: `${Math.max(item.height, 6) / pageDimensions.height * 100}%` }} />))}
     {!thumbnail && pageDimensions.width > 0 && images.filter(image => image.pageNumber === pageNumber).map(image => {
       const active = image.id === activeImageId;
@@ -463,10 +464,17 @@ export default function PdfViewer({ images, activeImageId, onSelectImage, onUpda
             const measureCanvas = document.createElement("canvas");
             const measureContext = measureCanvas.getContext("2d");
             let charOffsets: number[] | undefined;
+            let letterSpacing = 0;
             if (measureContext && item.str.length <= 500) {
               measureContext.font = `${fontSize}px "${fontFamily.replace(/["']/g, "")}"`;
+              measureContext.fontKerning = "none";
               const measuredWidth = measureContext.measureText(item.str).width;
               if (measuredWidth > 0) {
+                const widthDifference = itemWidth - measuredWidth;
+                const spacing = item.str.length > 1 ? widthDifference / (item.str.length - 1) : 0;
+                // Keep browser text selection close to the PDF's actual glyph spacing
+                // without introducing visibly exaggerated gaps for fallback fonts.
+                letterSpacing = Math.abs(spacing) <= fontSize * 0.2 ? spacing : 0;
                 const factor = itemWidth / measuredWidth;
                 charOffsets = [0];
                 for (let charIndex = 1; charIndex <= item.str.length; charIndex++) {
@@ -485,6 +493,7 @@ export default function PdfViewer({ images, activeImageId, onSelectImage, onUpda
               fontName: item.fontName,
               fontFamily,
               fontSize: Number(fontSize.toFixed(2)),
+              letterSpacing: Number(letterSpacing.toFixed(3)),
               charOffsets
             });
           });
