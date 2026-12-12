@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, Download, FileText, MousePointer2, ZoomIn, ZoomOut,
-  PanelLeft, Type, Image as ImageIcon, Search, PenLine, ChevronLeft, ChevronRight
+  Type, Image as ImageIcon, Search, PenLine, ChevronLeft, ChevronRight
 } from "lucide-react";
 import PdfViewer, { type ExtractedTextItem } from "@/components/PdfViewer";
 import { loadCurrentPdf } from "@/lib/pdf-storage";
@@ -19,9 +19,6 @@ export default function EditorPage() {
   const [pageCount, setPageCount] = useState(0);
   const [pageNumber, setPageNumber] = useState(1);
   const [scale, setScale] = useState(1);
-  const [textItems, setTextItems] = useState<ExtractedTextItem[]>([]);
-  const [selectedText, setSelectedText] = useState<ExtractedTextItem | null>(null);
-  const [textFilter, setTextFilter] = useState("");
   const [newText, setNewText] = useState("");
   const [isExporting, setIsExporting] = useState(false);
   const [notice, setNotice] = useState("");
@@ -38,10 +35,7 @@ export default function EditorPage() {
   const createTextBox = useCallback(() => { setPlacedAt({ x: 72, y: 640 }); setNewText((current) => current || ""); setIsTextEditing(true); }, []);
   const deleteTextBox = useCallback(() => { setPlacedAt(null); setNewText(""); setIsTextEditing(false); }, []);
   const handlePageCount = useCallback((count: number) => setPageCount(count), []);
-  const handleTextItems = useCallback((items: ExtractedTextItem[]) => {
-    setTextItems(items);
-    setSelectedText(null);
-  }, []);
+  const handleTextItems = useCallback((_items: ExtractedTextItem[]) => {}, []);
 
   useEffect(() => {
     setPlacedAt(null);
@@ -72,26 +66,28 @@ export default function EditorPage() {
     };
   }, [router]);
 
-  async function addTextAndExport() {
-    if (!newText.trim() || !pdfBytes || isExporting || !placedAt) return;
+  async function exportPdf() {
+    if (!pdfBytes || isExporting) return;
     setIsExporting(true);
     setNotice("");
     try {
       const pdfDoc = await PDFDocument.load(new Uint8Array(pdfBytes));
-      const page = pdfDoc.getPage(pageNumber - 1);
-      const fontName = isBold && isItalic ? StandardFonts.HelveticaBoldOblique : isBold ? StandardFonts.HelveticaBold : isItalic ? StandardFonts.HelveticaOblique : StandardFonts.Helvetica;
-      const font = await pdfDoc.embedFont(fontName);
-      const hex = textColor.replace("#", "");
-      const red = parseInt(hex.slice(0, 2), 16) / 255;
-      const green = parseInt(hex.slice(2, 4), 16) / 255;
-      const blue = parseInt(hex.slice(4, 6), 16) / 255;
-      const textToDraw = newText.trim();
-      const textY = placedAt.y + boxSize.height - fontSize;
-      const pdfColor = rgb(red, green, blue);
-      page.drawText(textToDraw, { x: placedAt.x, y: textY, size: fontSize, font, color: pdfColor, maxWidth: boxSize.width, lineHeight: fontSize * 1.2 });
-      if (isUnderline && !textToDraw.includes("\\n")) {
-        const underlineWidth = Math.min(font.widthOfTextAtSize(textToDraw, fontSize), boxSize.width);
-        page.drawLine({ start: { x: placedAt.x, y: textY - 2 }, end: { x: placedAt.x + underlineWidth, y: textY - 2 }, thickness: Math.max(0.6, fontSize / 16), color: pdfColor });
+      if (newText.trim() && placedAt) {
+        const page = pdfDoc.getPage(pageNumber - 1);
+        const fontName = isBold && isItalic ? StandardFonts.HelveticaBoldOblique : isBold ? StandardFonts.HelveticaBold : isItalic ? StandardFonts.HelveticaOblique : StandardFonts.Helvetica;
+        const font = await pdfDoc.embedFont(fontName);
+        const hex = textColor.replace("#", "");
+        const red = parseInt(hex.slice(0, 2), 16) / 255;
+        const green = parseInt(hex.slice(2, 4), 16) / 255;
+        const blue = parseInt(hex.slice(4, 6), 16) / 255;
+        const textToDraw = newText.trim();
+        const textY = placedAt.y + boxSize.height - fontSize;
+        const pdfColor = rgb(red, green, blue);
+        page.drawText(textToDraw, { x: placedAt.x, y: textY, size: fontSize, font, color: pdfColor, maxWidth: boxSize.width, lineHeight: fontSize * 1.2 });
+        if (isUnderline && !textToDraw.includes("\\n")) {
+          const underlineWidth = Math.min(font.widthOfTextAtSize(textToDraw, fontSize), boxSize.width);
+          page.drawLine({ start: { x: placedAt.x, y: textY - 2 }, end: { x: placedAt.x + underlineWidth, y: textY - 2 }, thickness: Math.max(0.6, fontSize / 16), color: pdfColor });
+        }
       }
       const output = await pdfDoc.save();
       const outputBytes = new Uint8Array(output.length);
@@ -100,12 +96,12 @@ export default function EditorPage() {
       const downloadUrl = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = downloadUrl;
-      anchor.download = `${fileName.replace(/\.pdf$/i, "")}-edited.pdf`;
+      anchor.download = `${fileName.replace(/\.pdf$/i, "")}-exported.pdf`;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(downloadUrl);
-      setNotice("Text added to page " + pageNumber + ". Your edited PDF has been downloaded.");
+      setNotice("Your PDF has been downloaded.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not export this PDF.");
     } finally {
@@ -120,15 +116,13 @@ export default function EditorPage() {
   if (!ready) return <main className="editor-loading">Opening your document…</main>;
   if (!pdfBytes) return <main className="editor-loading">{notice || "No PDF is available. Please choose the file again."}<button className="export-button" onClick={() => router.push("/")}>Choose a PDF</button></main>;
 
-  const filteredText = textItems.filter((item) => item.text.toLowerCase().includes(textFilter.toLowerCase()));
-
   return (
     <main className="editor-shell">
       <header className="editor-topbar">
         <button className="icon-button" onClick={() => router.push("/")} aria-label="Back to home"><ArrowLeft size={18} /></button>
         <div className="editor-brand"><span className="brand-mark"><FileText size={17} /></span><b>PDF<span className="brand-accent">Studio</span></b></div>
         <div className="document-name" title={fileName}>{fileName}</div>
-        <button className="export-button" onClick={addTextAndExport} disabled={!newText.trim() || !placedAt || isExporting} title="Add the entered text to the current page and export"><Download size={16} /> {isExporting ? "Exporting…" : "Add text & Export"}</button>
+        <button className="export-button" onClick={exportPdf} disabled={isExporting} title="Download the PDF"><Download size={16} /> {isExporting ? "Exporting…" : "Export"}</button>
       </header>
       <div className="editor-toolbar">
         <button className="tool-active"><MousePointer2 size={16} /> Select</button>
@@ -142,17 +136,7 @@ export default function EditorPage() {
         <button onClick={() => changeZoom(0.1)} aria-label="Zoom in" disabled={scale >= 2.5}><ZoomIn size={16} /></button>
       </div>
       <section className="editor-workspace">
-        <aside className="page-rail">
-          <div className="rail-heading"><PanelLeft size={15} /> Pages <span className="page-count">{pageCount || "…"}</span></div>
-          <div className="page-list">
-            {Array.from({ length: pageCount }, (_, index) => index + 1).map((page) => (
-              <button key={page} className={`page-list-item ${page === pageNumber ? "active" : ""}`} onClick={() => setPageNumber(page)}>
-                <span className="page-mini"><FileText size={19} /></span><span>Page {page}</span>
-              </button>
-            ))}
-          </div>
-        </aside>
-        <div className="document-stage">
+                <div className="document-stage">
           <div className="document-navigation">
             <button className="icon-button" onClick={() => setPageNumber((p) => Math.max(1, p - 1))} disabled={pageNumber <= 1} aria-label="Previous page"><ChevronLeft size={17} /></button>
             <span>Page <strong>{pageNumber}</strong> of {pageCount || "…"}</span>
@@ -160,9 +144,7 @@ export default function EditorPage() {
           </div>
           <div className="pdf-canvas-stage"><PdfViewer pdfData={pdfBytes} onPageCount={handlePageCount} onTextItems={handleTextItems} pageNumber={pageNumber} scale={scale} onPlaceText={handlePlaceText} onResizeText={handleResizeText} onTextChange={setNewText} onTextSizeChange={setFontSize} onTextColorChange={setTextColor} onBoldChange={setIsBold} onItalicChange={setIsItalic} onUnderlineChange={setIsUnderline} onDoneEditing={() => setIsTextEditing(false)} onDeleteText={deleteTextBox} onEditText={() => setIsTextEditing(true)} placedText={newText} placedAt={placedAt} boxSize={boxSize} placedTextSize={fontSize} placedTextColor={textColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} /></div>
         </div>
-        <aside className="properties-rail">
-          <h3>Add text to page {pageNumber}</h3>
-        </aside>
+        
       </section>
       <footer className="editor-status"><span>PDF Studio · Open-source engine</span><span>{pageCount ? `${pageCount} pages` : "Reading document"} · Browser workspace</span></footer>
     </main>
