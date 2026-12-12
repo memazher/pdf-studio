@@ -238,12 +238,13 @@ export default function PdfViewer({ pdfData, onPageCount, onTextItems, onFontAna
             if (!("str" in item) || !item.str.trim()) continue;
             const rawName = styles[item.fontName]?.fontFamily?.trim() || item.fontName;
             const name = rawName.replace(/^[A-Z]{6}\+/, "").replace(/[-_]/g, " ").trim() || "Unknown PDF font";
+            const fontKey = name.toLocaleLowerCase().replace(/\s+/g, " ").trim();
             const embeddedData: Uint8Array | undefined = undefined;
-            const entry = fonts.get(item.fontName) || { name, count: 0, pages: new Set<number>(), fontData: embeddedData };
+            const entry = fonts.get(fontKey) || { name, count: 0, pages: new Set<number>(), fontData: embeddedData };
             if (!entry.fontData && embeddedData) entry.fontData = embeddedData;
             entry.count += 1;
             entry.pages.add(pageNo);
-            fonts.set(item.fontName, entry);
+            fonts.set(fontKey, entry);
           }
         }
         if (!cancelled) onFontAnalysis(Array.from(fonts, ([id, value]) => ({ id, name: value.name, count: value.count, pages: Array.from(value.pages).sort((a, b) => a - b), fontData: value.fontData })).sort((a, b) => b.count - a.count));
