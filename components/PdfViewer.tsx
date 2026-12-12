@@ -91,7 +91,7 @@ type Props = {
   locked: boolean;
 };
 
-function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, images = [], activeImageId = null, onSelectImage, onUpdateImage, onDoneImage, onDeleteImage, textBoxes = [], activeTextBoxId = null, onSelectTextBox, locked = false, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onFontFamilyChange, detectedFonts = [], onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize = { width: 220, height: 64 }, placedTextSize = 16, placedTextColor = "#222222", isBold = false, isItalic = false, isUnderline = false, isTextEditing = true, fontFamily = "Helvetica" }: {
+function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, images = [], activeImageId = null, onSelectImage, onUpdateImage, onDoneImage, onDeleteImage, onRegisterImageUndo, onImageUndoAvailabilityChange, textBoxes = [], activeTextBoxId = null, onSelectTextBox, locked = false, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onFontFamilyChange, detectedFonts = [], onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize = { width: 220, height: 64 }, placedTextSize = 16, placedTextColor = "#222222", isBold = false, isItalic = false, isUnderline = false, isTextEditing = true, fontFamily = "Helvetica" }: {
   pdf: PDFDocumentProxy;
   pageNumber: number;
   images?: PlacedImage[];
