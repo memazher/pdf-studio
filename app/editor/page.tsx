@@ -279,7 +279,13 @@ export default function EditorPage() {
     try {
       const doc = await PDFDocument.load(new Uint8Array(pdfBytes));
       const page = doc.getPage(selectedPdfText.pageNumber - 1);
-      const font = await doc.embedFont(StandardFonts.Helvetica);
+      // Standard PDF fonts use WinAnsi and cannot encode many Unicode characters
+      // (including mathematical alphanumeric symbols). Use an embedded Unicode font.
+      const unicodeFontUrl = "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansmath/NotoSansMath-Regular.ttf";
+      const unicodeFontResponse = await fetch(unicodeFontUrl);
+      if (!unicodeFontResponse.ok) throw new Error("Could not load the Unicode font. Check your internet connection and try again.");
+      doc.registerFontkit(fontkit);
+      const font = await doc.embedFont(new Uint8Array(await unicodeFontResponse.arrayBuffer()), { subset: true });
       const boxX = Math.max(0, selectedPdfText.x - 1);
       const boxY = Math.max(0, selectedPdfText.y - 2);
       const coverWidth = Math.min(page.getWidth() - boxX, Math.max(selectedPdfText.width + 3, 8));
