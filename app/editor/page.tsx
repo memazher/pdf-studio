@@ -5,12 +5,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, Download, FileText, MousePointer2, ZoomIn, ZoomOut, Undo2, Redo2,
-  Type, Image as ImageIcon, Search, PenLine, ChevronLeft, ChevronRight, FilePlus, ChevronDown, Trash2
+  Type, Image as ImageIcon, Search, PenLine, ChevronLeft, ChevronRight, FilePlus, ChevronDown, Trash2, LayoutGrid
 } from "lucide-react";
-import PdfViewer, { FREE_FONT_OPTIONS, type DetectedPdfFont, type ExtractedTextItem, type PlacedTextBox, type PlacedImage } from "@/components/PdfViewer";
+import PdfViewer, { PageOrganizer, FREE_FONT_OPTIONS, type DetectedPdfFont, type ExtractedTextItem, type PlacedTextBox, type PlacedImage } from "@/components/PdfViewer";
 import fontkit from "@pdf-lib/fontkit";
 import { loadCurrentPdf } from "@/lib/pdf-storage";
-import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, degrees, type PDFFont } from "pdf-lib";
 import "./editor.css";
 
 export default function EditorPage() {
@@ -31,6 +31,7 @@ export default function EditorPage() {
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const [showAddPageMenu, setShowAddPageMenu] = useState(false);
+  const [showPageOrganizer, setShowPageOrganizer] = useState(false);
   const historyRef = useRef<Array<{ textBoxes: PlacedTextBox[]; images: PlacedImage[]; pdfBytes: Uint8Array; pageCount: number }>>([]);
   const futureRef = useRef<Array<{ textBoxes: PlacedTextBox[]; images: PlacedImage[]; pdfBytes: Uint8Array; pageCount: number }>>([]);
   const [isExporting, setIsExporting] = useState(false);
@@ -199,6 +200,53 @@ export default function EditorPage() {
       setNotice(error instanceof Error ? error.message : "Could not delete this page.");
     }
   }, [isExported, pdfBytes, pageCount, pageNumber, captureSnapshot, pushHistory]);
+  const applyPageSequence = useCallback(async (sequence: Array<{ source: number; duplicate?: boolean }>) => {
+    if (isExported || !pdfBytes || !sequence.length) return;
+    try {
+      const sourceDoc = await PDFDocument.load(new Uint8Array(pdfBytes));
+      const outputDoc = await PDFDocument.create();
+      const copied = await outputDoc.copyPages(sourceDoc, sequence.map(item => item.source - 1));
+      copied.forEach(page => outputDoc.addPage(page));
+      pushHistory();
+      const saved = await outputDoc.save();
+      const nextBoxes: PlacedTextBox[] = [];
+      const nextImages: PlacedImage[] = [];
+      sequence.forEach((entry, index) => {
+        const newPage = index + 1;
+        textBoxes.filter(box => box.pageNumber === entry.source).forEach(box => nextBoxes.push({ ...box, id: entry.duplicate ? `${box.id}-copy-${newPage}` : box.id, pageNumber: newPage }));
+        images.filter(item => item.pageNumber === entry.source).forEach(item => nextImages.push({ ...item, id: entry.duplicate ? `${item.id}-copy-${newPage}` : item.id, pageNumber: newPage }));
+      });
+      setPdfBytes(new Uint8Array(saved)); setPageCount(sequence.length);
+      setTextBoxes(nextBoxes); setImages(nextImages);
+      setPageNumber(Math.min(pageNumber, sequence.length));
+      setPlacedAt(null); setActiveTextBoxId(null); setActiveImageId(null); setIsTextEditing(false);
+      setNotice("Page order updated.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not update page order."); }
+  }, [isExported, pdfBytes, pushHistory, textBoxes, images, pageNumber]);
+  const reorderPages = useCallback((order: number[]) => {
+    void applyPageSequence(order.map(source => ({ source })));
+  }, [applyPageSequence]);
+  const duplicatePages = useCallback((selected: number[]) => {
+    const chosen = new Set(selected);
+    const sequence: Array<{ source: number; duplicate?: boolean }> = [];
+    for (let n = 1; n <= pageCount; n++) { sequence.push({ source: n }); if (chosen.has(n)) sequence.push({ source: n, duplicate: true }); }
+    void applyPageSequence(sequence);
+  }, [pageCount, applyPageSequence]);
+  const deletePages = useCallback((selected: number[]) => {
+    const chosen = new Set(selected);
+    const remaining = Array.from({ length: pageCount }, (_, index) => index + 1).filter(n => !chosen.has(n));
+    if (!remaining.length) { setNotice("At least one page must remain in the PDF."); return; }
+    if (!window.confirm(`Delete ${selected.length} selected page(s)? Added text and images on those pages will also be removed.`)) return;
+    void applyPageSequence(remaining.map(source => ({ source })));
+  }, [pageCount, applyPageSequence]);
+  const rotatePages = useCallback(async (selected: number[]) => {
+    if (isExported || !pdfBytes || !selected.length) return;
+    try {
+      const doc = await PDFDocument.load(new Uint8Array(pdfBytes));
+      selected.forEach(n => { const page = doc.getPage(n - 1); page.setRotation(degrees((page.getRotation().angle + 90) % 360)); });
+      pushHistory(); const saved = await doc.save(); setPdfBytes(new Uint8Array(saved)); setNotice("Selected pages rotated.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not rotate selected pages."); }
+  }, [isExported, pdfBytes, pushHistory]);
   const handlePageCount = useCallback((count: number) => setPageCount(count), []);
   const handleTextItems = useCallback((_items: ExtractedTextItem[]) => { void _items; }, []);
   const handleFontAnalysis = useCallback((fonts: DetectedPdfFont[]) => setDetectedFonts(fonts), []);
@@ -332,6 +380,7 @@ export default function EditorPage() {
       </header>
       <div className="editor-toolbar">
         <button className="tool-active"><MousePointer2 size={16} /> Select</button>
+        <button onClick={() => setShowPageOrganizer(true)} disabled={isExported} title="Organize pages"><LayoutGrid size={16} /> Organize Pages</button>
         <button className="tool-active" onClick={createTextBox} disabled={isExported} title="Create a floating text box"><Type size={16} /> Add text</button>
         <button onClick={() => imageInputRef.current?.click()} disabled={isExported} title="Add an image"><ImageIcon size={16} /> Image</button>
         <div className="add-page-control">
@@ -371,6 +420,10 @@ export default function EditorPage() {
         </div>
         
       </section>
+      {showPageOrganizer && typeof document !== "undefined" && createPortal(
+        <PageOrganizer pdfData={pdfBytes} pageCount={pageCount} currentPage={pageNumber} onClose={() => setShowPageOrganizer(false)} onGoToPage={n => { setPageNumber(n); setShowPageOrganizer(false); }} onReorder={reorderPages} onRotate={rotatePages} onDuplicate={duplicatePages} onDelete={deletePages} />,
+        document.body
+      )}
       <footer className="editor-status"><span>PDF Studio · Open-source engine</span><span>{pageCount ? `${pageCount} pages` : "Reading document"} · Browser workspace</span></footer>
     </main>
   );
