@@ -663,3 +663,70 @@
   .pdf-image-toolbar button,.pdf-image-toolbar select{height:32px;min-width:32px}
   .pdf-image-toolbar input[type=range]{width:42px}
 }
+
+
+/* Direct-manipulation image crop edges and proportional resize corners */
+.pdf-image-object { box-sizing: border-box; }
+.pdf-image-handle {
+  position: absolute;
+  z-index: 12;
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pdf-image-handle.crop-handle {
+  background: #fff;
+  border: 2px solid #287db8;
+  border-radius: 5px;
+  box-shadow: 0 1px 5px #142b3b55;
+}
+.pdf-image-handle.crop-left,
+.pdf-image-handle.crop-right {
+  top: 50%;
+  width: 12px;
+  height: 38px;
+  transform: translateY(-50%);
+  cursor: ew-resize;
+}
+.pdf-image-handle.crop-left { left: -6px; }
+.pdf-image-handle.crop-right { right: -6px; }
+.pdf-image-handle.crop-top,
+.pdf-image-handle.crop-bottom {
+  left: 50%;
+  width: 38px;
+  height: 12px;
+  transform: translateX(-50%);
+  cursor: ns-resize;
+}
+.pdf-image-handle.crop-top { top: -6px; }
+.pdf-image-handle.crop-bottom { bottom: -6px; }
+.pdf-image-handle.resize-handle {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #287db8;
+  box-shadow: 0 1px 5px #142b3b66;
+}
+.pdf-image-handle.resize-tl { left: -8px; top: -8px; cursor: nwse-resize; }
+.pdf-image-handle.resize-tr { right: -8px; top: -8px; cursor: nesw-resize; }
+.pdf-image-handle.resize-bl { left: -8px; bottom: -8px; cursor: nesw-resize; }
+.pdf-image-handle.resize-br { right: -8px; bottom: -8px; cursor: nwse-resize; }
+.pdf-image-object.crop-active { outline: 1px dashed #287db8; }
+.pdf-image-toolbar button.selected { color: #075e9a; background: #eaf4fb; border-color: #69a9dc; }
+@media (max-width: 700px) {
+  .pdf-image-handle.crop-left,
+  .pdf-image-handle.crop-right { width: 18px; height: 48px; }
+  .pdf-image-handle.crop-left { left: -9px; }
+  .pdf-image-handle.crop-right { right: -9px; }
+  .pdf-image-handle.crop-top,
+  .pdf-image-handle.crop-bottom { width: 48px; height: 18px; }
+  .pdf-image-handle.crop-top { top: -9px; }
+  .pdf-image-handle.crop-bottom { bottom: -9px; }
+  .pdf-image-handle.resize-handle { width: 22px; height: 22px; }
+  .pdf-image-handle.resize-tl { left: -11px; top: -11px; }
+  .pdf-image-handle.resize-tr { right: -11px; top: -11px; }
+  .pdf-image-handle.resize-bl { left: -11px; bottom: -11px; }
+  .pdf-image-handle.resize-br { right: -11px; bottom: -11px; }
+}
