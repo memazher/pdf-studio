@@ -46,6 +46,8 @@ export type ExtractedTextItem = {
   width: number;
   height: number;
   fontName: string;
+  fontFamily: string;
+  fontSize: number;
   matchRanges?: { start: number; end: number }[];
   charOffsets?: number[];
 };
@@ -479,6 +481,8 @@ export default function PdfViewer({ images, activeImageId, onSelectImage, onUpda
               width: itemWidth,
               height: Number(item.height.toFixed(2)),
               fontName: item.fontName,
+              fontFamily,
+              fontSize: Number(fontSize.toFixed(2)),
               charOffsets
             });
           });
