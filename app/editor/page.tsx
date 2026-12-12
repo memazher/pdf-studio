@@ -274,14 +274,14 @@ export default function EditorPage() {
   }, [isExported, pdfBytes, pushHistory]);
   const handlePageCount = useCallback((count: number) => setPageCount(count), []);
   const handleTextItems = useCallback((items: ExtractedTextItem[]) => { setExtractedTextItems(items); setSelectedPdfText(null); }, []);
-  const handleSelectPdfText = useCallback((item: ExtractedTextItem) => { if (!isExported) { setSelectedPdfText(item); setActiveImageId(null); } }, [isExported]);
-
-  const openPdfTextEditor = useCallback(() => {
-    if (!selectedPdfText || isExported) return;
-    setPdfTextDraft(selectedPdfText.text);
+  const handleSelectPdfText = useCallback((item: ExtractedTextItem) => {
+    if (isExported) return;
+    setSelectedPdfText(item);
+    setActiveImageId(null);
+    setPdfTextDraft(item.text);
     setPdfTextColor("#000000");
     setPdfTextAlignment("left");
-    const rawSourceFont = selectedPdfText.fontName || selectedPdfText.fontFamily || "";
+    const rawSourceFont = item.fontName || item.fontFamily || "";
     const sourceFont = rawSourceFont.toLowerCase().replace(/[^a-z0-9]/g, "");
     const matchedFont = FREE_FONT_OPTIONS.find(option => {
       const candidate = option.name.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -294,7 +294,11 @@ export default function EditorPage() {
     setPdfTextItalic(supportsRealStyles ? sourceStyle.italic : false);
     setPdfTextEditError("");
     setShowPdfTextEditor(true);
-  }, [selectedPdfText, isExported]);
+  }, [isExported]);
+
+  const openPdfTextEditor = useCallback(() => {
+    if (selectedPdfText) handleSelectPdfText(selectedPdfText);
+  }, [selectedPdfText, handleSelectPdfText]);
 
   const applyPdfTextEdit = useCallback(async () => {
     if (!selectedPdfText || !pdfBytes || isExported || isApplyingPdfText) return;
