@@ -660,40 +660,40 @@
 .pdf-image-toolbar button:last-child{color:#b54b4b}
 @media(max-width:700px){
   .pdf-image-toolbar{
-    position:fixed !important;
-    top:calc(env(safe-area-inset-top, 0px) + 58px);
-    left:8px;
-    right:8px;
-    bottom:auto;
-    z-index:99999;
+    position:absolute;
+    left:50%;
+    right:auto;
+    bottom:calc(100% + 8px);
+    top:auto;
+    transform:translateX(-50%);
+    z-index:60;
     display:flex;
-    width:auto;
-    max-width:none;
-    min-height:42px;
-    gap:5px;
-    padding:5px;
+    width:max-content;
+    max-width:calc(100vw - 16px);
+    min-height:40px;
+    gap:4px;
+    padding:4px;
     overflow-x:auto;
     overflow-y:hidden;
     justify-content:flex-start;
     background:#fff;
-    border:2px solid #287db8;
-    border-radius:9px;
-    box-shadow:0 4px 18px #142b3b55;
+    border:1.5px solid #287db8;
+    border-radius:8px;
+    box-shadow:0 3px 14px #142b3b40;
     pointer-events:auto;
     -webkit-overflow-scrolling:touch;
   }
   .pdf-image-toolbar button,.pdf-image-toolbar select{
-    flex:0 0 36px;
-    width:36px;
-    height:36px;
-    min-width:36px;
-    min-height:36px;
+    flex:0 0 34px;
+    width:34px;
+    height:34px;
+    min-width:34px;
+    min-height:34px;
     font-size:16px;
   }
-  .pdf-image-toolbar select{flex-basis:64px;width:64px;min-width:64px;font-size:12px}
+  .pdf-image-toolbar select{flex-basis:60px;width:60px;min-width:60px;font-size:12px}
   .pdf-image-toolbar input[type=range]{width:42px}
 }
-
 
 /* Direct-manipulation image crop edges and proportional resize corners */
 .pdf-image-object { box-sizing: border-box; }
