@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft, Download, FileText, MousePointer2, ZoomIn, ZoomOut, Undo2,
+  ArrowLeft, Download, FileText, MousePointer2, ZoomIn, ZoomOut, Undo2, Redo2,
   Type, Image as ImageIcon, Search, PenLine, ChevronLeft, ChevronRight
 } from "lucide-react";
 import PdfViewer, { FREE_FONT_OPTIONS, type DetectedPdfFont, type ExtractedTextItem, type PlacedTextBox, type PlacedImage } from "@/components/PdfViewer";
@@ -27,8 +27,10 @@ export default function EditorPage() {
   const imageInputRef = useRef<HTMLInputElement>(null);
   const [activeTextBoxId, setActiveTextBoxId] = useState<string | null>(null);
   const [isExported, setIsExported] = useState(false);
-  const [canUndoImage, setCanUndoImage] = useState(false);
-  const imageUndoActionRef = useRef<(() => void) | null>(null);
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
+  const historyRef = useRef<Array<{ textBoxes: PlacedTextBox[]; images: PlacedImage[] }>>([]);
+  const futureRef = useRef<Array<{ textBoxes: PlacedTextBox[]; images: PlacedImage[] }>>([]);
   const [isExporting, setIsExporting] = useState(false);
   const [notice, setNotice] = useState("");
   const [placedAt, setPlacedAt] = useState<{ x: number; y: number } | null>(null);
@@ -41,6 +43,55 @@ export default function EditorPage() {
   const [isUnderline, setIsUnderline] = useState(false);
   const [fontFamily, setFontFamily] = useState("Helvetica");
   const [detectedFonts, setDetectedFonts] = useState<DetectedPdfFont[]>([]);
+  const captureSnapshot = useCallback(() => {
+    const currentBoxes = [...textBoxes];
+    if (placedAt && activeTextBoxId) {
+      const draft: PlacedTextBox = { id: activeTextBoxId, pageNumber, text: newText, x: placedAt.x, y: placedAt.y, width: boxSize.width, height: boxSize.height, fontSize, color: textColor, bold: isBold, italic: isItalic, underline: isUnderline, fontFamily };
+      return { textBoxes: [...currentBoxes.filter((box) => box.id !== activeTextBoxId), draft], images: [...images] };
+    }
+    return { textBoxes: currentBoxes, images: [...images] };
+  }, [textBoxes, images, placedAt, activeTextBoxId, pageNumber, newText, boxSize, fontSize, textColor, isBold, isItalic, isUnderline, fontFamily]);
+  const pushHistory = useCallback(() => {
+    if (isExported) return;
+    historyRef.current.push(captureSnapshot());
+    if (historyRef.current.length > 100) historyRef.current.shift();
+    futureRef.current = [];
+    setCanUndo(true);
+    setCanRedo(false);
+  }, [captureSnapshot, isExported]);
+  const restoreSnapshot = useCallback((snapshot: { textBoxes: PlacedTextBox[]; images: PlacedImage[] }) => {
+    setTextBoxes(snapshot.textBoxes);
+    setImages(snapshot.images);
+    setPlacedAt(null); setActiveTextBoxId(null); setNewText("");
+    setIsTextEditing(false); setActiveImageId(null);
+  }, []);
+  const undo = useCallback(() => {
+    if (isExported || !historyRef.current.length) return;
+    futureRef.current.push(captureSnapshot());
+    const previous = historyRef.current.pop();
+    if (previous) restoreSnapshot(previous);
+    setCanUndo(historyRef.current.length > 0);
+    setCanRedo(true);
+  }, [isExported, captureSnapshot, restoreSnapshot]);
+  const redo = useCallback(() => {
+    if (isExported || !futureRef.current.length) return;
+    historyRef.current.push(captureSnapshot());
+    const next = futureRef.current.pop();
+    if (next) restoreSnapshot(next);
+    setCanUndo(historyRef.current.length > 0);
+    setCanRedo(futureRef.current.length > 0);
+  }, [isExported, captureSnapshot, restoreSnapshot]);
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
+      if (event.key.toLowerCase() === "z") { event.preventDefault(); if (event.shiftKey) redo(); else undo(); }
+      else if (event.key.toLowerCase() === "y") { event.preventDefault(); redo(); }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [undo, redo]);
   const handlePlaceText = useCallback((point: { x: number; y: number }) => { if (!isExported) setPlacedAt(point); }, [isExported]);
   const handleResizeText = useCallback((size: { width: number; height: number }) => { if (!isExported) setBoxSize(size); }, [isExported]);
   const finishTextEditing = useCallback(() => {
@@ -60,26 +111,29 @@ export default function EditorPage() {
     const ratio = Math.min(1, 220 / probe.naturalWidth);
     const id = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `image-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     if (placedAt) finishTextEditing();
+    pushHistory();
     setImages(current => [...current, { id, pageNumber, dataUrl, mimeType: file.type, x: 72, y: 500, width: probe.naturalWidth * ratio, height: probe.naturalHeight * ratio, cropX: 0, cropY: 0, cropWidth: 1, cropHeight: 1, filter: "none" }]);
     setActiveImageId(id); setPlacedAt(null); setActiveTextBoxId(null); setIsTextEditing(false);
-  }, [isExported, pageNumber, placedAt, finishTextEditing]);
+  }, [isExported, pageNumber, placedAt, finishTextEditing, pushHistory]);
   const updateImage = useCallback((id: string, patch: Partial<PlacedImage>) => { if (!isExported) setImages(current => current.map(item => item.id === id ? { ...item, ...patch } : item)); }, [isExported]);
-  const deleteImage = useCallback(() => { if (!isExported && activeImageId) setImages(current => current.filter(item => item.id !== activeImageId)); setActiveImageId(null); }, [isExported, activeImageId]);
+  const deleteImage = useCallback(() => { if (!isExported && activeImageId) { pushHistory(); setImages(current => current.filter(item => item.id !== activeImageId)); } setActiveImageId(null); }, [isExported, activeImageId, pushHistory]);
   const createTextBox = useCallback(() => {
     if (isExported) return;
     if (placedAt) finishTextEditing();
+    pushHistory();
     const id = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `textbox-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     setActiveImageId(null); setActiveTextBoxId(id); setPlacedAt({ x: 72, y: 640 }); setNewText("");
     setBoxSize({ width: 220, height: 64 }); setFontSize(12); setTextColor("#222222");
     setIsBold(false); setIsItalic(false); setIsUnderline(false); setFontFamily("Helvetica"); setIsTextEditing(true);
-  }, [isExported, placedAt, finishTextEditing]);
+  }, [isExported, placedAt, finishTextEditing, pushHistory]);
   const selectTextBox = useCallback((box: PlacedTextBox) => {
     if (isExported) return;
+    pushHistory();
     setActiveImageId(null); setActiveTextBoxId(box.id); setPlacedAt({ x: box.x, y: box.y }); setNewText(box.text);
     setBoxSize({ width: box.width, height: box.height }); setFontSize(box.fontSize); setTextColor(box.color);
     setIsBold(box.bold); setIsItalic(box.italic); setIsUnderline(box.underline); setFontFamily(box.fontFamily);
     setPageNumber(box.pageNumber); setIsTextEditing(true);
-  }, [isExported]);
+  }, [isExported, pushHistory]);
   const deleteTextBox = useCallback(() => {
     if (isExported) return;
     if (activeTextBoxId) setTextBoxes((current) => current.filter((box) => box.id !== activeTextBoxId));
@@ -220,7 +274,8 @@ export default function EditorPage() {
         <button className="tool-active"><MousePointer2 size={16} /> Select</button>
         <button className="tool-active" onClick={createTextBox} disabled={isExported} title="Create a floating text box"><Type size={16} /> Add text</button>
         <button onClick={() => imageInputRef.current?.click()} disabled={isExported} title="Add an image"><ImageIcon size={16} /> Image</button>
-        <button onClick={() => imageUndoActionRef.current?.()} disabled={isExported || !canUndoImage} title="Undo last image edit" aria-label="Undo last image edit"><Undo2 size={16} /> Undo</button>
+        <button onClick={undo} disabled={isExported || !canUndo} title="Undo (Ctrl+Z)" aria-label="Undo"><Undo2 size={16} /> Undo</button>
+        <button onClick={redo} disabled={isExported || !canRedo} title="Redo (Ctrl+Y)" aria-label="Redo"><Redo2 size={16} /> Redo</button>
         <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={event => { const file = event.target.files?.[0]; if (file) void addImageFile(file); event.currentTarget.value = ""; }} />
         <button disabled title="Coming in the editing milestone"><Search size={16} /> Find</button>
         <button disabled title="Coming in the editing milestone"><PenLine size={16} /> Annotate</button>
@@ -241,7 +296,7 @@ export default function EditorPage() {
             <span>Page <strong>{pageNumber}</strong> of {pageCount || "…"}</span>
             <button className="icon-button" onClick={() => { if (placedAt) finishTextEditing(); setPageNumber((p) => Math.min(pageCount, p + 1)); }} disabled={!pageCount || pageNumber >= pageCount} aria-label="Next page"><ChevronRight size={17} /></button>
           </div>
-          <div className="font-analysis-panel"><div><strong>Fonts found in this PDF</strong><span>{detectedFonts.length ? `${detectedFonts.length} font families · whole document` : "Scanning document fonts…"}</span></div>{detectedFonts.length ? <div className="font-analysis-list">{detectedFonts.map((font) => <span key={font.name} title={`Used ${font.count} times on pages ${font.pages.join(", ")}`}>{font.name} <small>×{font.count}</small></span>)}</div> : null}<small>Detected fonts are for reference. Floating text uses the selectable embedded-safe font families below.</small></div><div className="pdf-canvas-stage"><PdfViewer pdfData={pdfBytes} onRegisterImageUndo={(action) => { imageUndoActionRef.current = action; }} onImageUndoAvailabilityChange={setCanUndoImage} images={images} activeImageId={activeImageId} onSelectImage={setActiveImageId} onUpdateImage={updateImage} onDoneImage={() => setActiveImageId(null)} onDeleteImage={deleteImage} textBoxes={textBoxes} activeTextBoxId={activeTextBoxId} onSelectTextBox={selectTextBox} locked={isExported} onPageCount={handlePageCount} onTextItems={handleTextItems} onFontAnalysis={handleFontAnalysis} detectedFonts={detectedFonts} pageNumber={pageNumber} scale={scale} onPlaceText={handlePlaceText} onResizeText={handleResizeText} onTextChange={setNewText} onTextSizeChange={setFontSize} onTextColorChange={setTextColor} fontFamily={fontFamily} onFontFamilyChange={setFontFamily} onBoldChange={setIsBold} onItalicChange={setIsItalic} onUnderlineChange={setIsUnderline} onDoneEditing={finishTextEditing} onDeleteText={deleteTextBox} onEditText={() => setIsTextEditing(true)} placedText={newText} placedAt={placedAt} boxSize={boxSize} placedTextSize={fontSize} placedTextColor={textColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} /></div>
+          <div className="font-analysis-panel"><div><strong>Fonts found in this PDF</strong><span>{detectedFonts.length ? `${detectedFonts.length} font families · whole document` : "Scanning document fonts…"}</span></div>{detectedFonts.length ? <div className="font-analysis-list">{detectedFonts.map((font) => <span key={font.name} title={`Used ${font.count} times on pages ${font.pages.join(", ")}`}>{font.name} <small>×{font.count}</small></span>)}</div> : null}<small>Detected fonts are for reference. Floating text uses the selectable embedded-safe font families below.</small></div><div className="pdf-canvas-stage"><PdfViewer pdfData={pdfBytes} onBeforeImageChange={pushHistory} images={images} activeImageId={activeImageId} onSelectImage={setActiveImageId} onUpdateImage={updateImage} onDoneImage={() => setActiveImageId(null)} onDeleteImage={deleteImage} textBoxes={textBoxes} activeTextBoxId={activeTextBoxId} onSelectTextBox={selectTextBox} locked={isExported} onPageCount={handlePageCount} onTextItems={handleTextItems} onFontAnalysis={handleFontAnalysis} detectedFonts={detectedFonts} pageNumber={pageNumber} scale={scale} onPlaceText={handlePlaceText} onResizeText={handleResizeText} onTextChange={setNewText} onTextSizeChange={setFontSize} onTextColorChange={setTextColor} fontFamily={fontFamily} onFontFamilyChange={setFontFamily} onBoldChange={setIsBold} onItalicChange={setIsItalic} onUnderlineChange={setIsUnderline} onDoneEditing={finishTextEditing} onDeleteText={deleteTextBox} onEditText={() => setIsTextEditing(true)} placedText={newText} placedAt={placedAt} boxSize={boxSize} placedTextSize={fontSize} placedTextColor={textColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} /></div>
         </div>
         
       </section>
