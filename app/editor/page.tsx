@@ -23,7 +23,7 @@ export default function EditorPage() {
   const [isExporting, setIsExporting] = useState(false);
   const [notice, setNotice] = useState("");
   const [placedAt, setPlacedAt] = useState<{ x: number; y: number } | null>(null);
-  const [boxSize, setBoxSize] = useState({ width: 220, height: 64 });
+  const [boxSize, setBoxSize] = useState({ width: 280, height: 90 });
   const [fontSize, setFontSize] = useState(16);
   const [textColor, setTextColor] = useState("#222222");
   const [isTextEditing, setIsTextEditing] = useState(true);
