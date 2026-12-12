@@ -901,3 +901,11 @@
 .pdf-text-edit-buttons button.apply{border-color:#2563eb;background:#2563eb;color:#fff}
 .pdf-text-edit-buttons button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:700px){.pdf-text-selection-panel{flex-wrap:wrap}.pdf-text-selection-actions{width:100%;justify-content:flex-end}.pdf-text-edit-backdrop{align-items:flex-end;padding:10px}.pdf-text-edit-dialog{padding:16px;border-radius:16px 16px 12px 12px;margin-bottom:env(safe-area-inset-bottom)}.pdf-text-edit-dialog textarea{font-size:16px}}
+
+
+/* Colour and alignment controls for existing PDF text replacement */
+.pdf-text-style-controls{display:grid;grid-template-columns:auto 48px auto minmax(110px,1fr);align-items:center;gap:9px 12px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:9px;background:#f8fafc}
+.pdf-text-style-controls label{font-size:12px;font-weight:600;color:#475569}
+.pdf-text-style-controls input[type="color"]{width:42px;height:34px;padding:3px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;cursor:pointer}
+.pdf-text-style-controls select{min-width:0;height:36px;padding:0 9px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;color:#1f2937;font:13px Arial,sans-serif}
+@media(max-width:420px){.pdf-text-style-controls{grid-template-columns:auto 48px;justify-content:start}.pdf-text-style-controls select{width:125px}}
