@@ -112,6 +112,17 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
   const dragRef = useRef<{ x: number; y: number; startX: number; startY: number; mode: "move" | "resize" } | null>(null);
 
   useEffect(() => {
+    if (!fontFamily.startsWith("free:")) return;
+    const selected = FREE_FONT_OPTIONS.find((font) => font.id === fontFamily.slice(5));
+    if (!selected) return;
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(selected.name).replace(/%20/g, "+")}&display=swap`;
+    document.head.appendChild(link);
+    return () => { link.remove(); };
+  }, [fontFamily]);
+
+  useEffect(() => {
     if (!isTextEditing || !placedAt || !toolbarRef.current || !canvasWrapRef.current || window.innerWidth > 700) {
       setToolbarPosition(null);
       return;
