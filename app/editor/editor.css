@@ -597,3 +597,8 @@
     font-size: 16px;
   }
 }
+
+/* Keep mobile text baseline stable when switching from typing to preview. */
+@media (max-width: 700px) {
+  .pdf-floating-textbox-preview { position: relative; top: 1px; }
+}
