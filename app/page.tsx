@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { storeCurrentPdf } from "@/lib/pdf-storage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -23,7 +24,7 @@ export default function Home() {
   const [error, setError] = useState("");
   const router = useRouter();
 
-  function openFile(file?: File) {
+  async function openFile(file?: File) {
     if (!file) return;
     if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
       setError("Please choose a PDF file.");
@@ -34,10 +35,12 @@ export default function Home() {
       return;
     }
     setError("");
-    const url = URL.createObjectURL(file);
-    sessionStorage.setItem("pdf-studio-current-file", url);
-    sessionStorage.setItem("pdf-studio-current-name", file.name);
-    router.push("/editor");
+    try {
+      await storeCurrentPdf(file);
+      router.push("/editor");
+    } catch (storageError) {
+      setError(storageError instanceof Error ? storageError.message : "Could not open this PDF in your browser.");
+    }
   }
 
   return (
