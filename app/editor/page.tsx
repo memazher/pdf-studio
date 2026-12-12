@@ -41,6 +41,15 @@ export default function EditorPage() {
   const [detectedFonts, setDetectedFonts] = useState<DetectedPdfFont[]>([]);
   const handlePlaceText = useCallback((point: { x: number; y: number }) => { if (!isExported) setPlacedAt(point); }, [isExported]);
   const handleResizeText = useCallback((size: { width: number; height: number }) => { if (!isExported) setBoxSize(size); }, [isExported]);
+  const finishTextEditing = useCallback(() => {
+    if (placedAt && activeTextBoxId) {
+      const saved: PlacedTextBox = { id: activeTextBoxId, pageNumber, text: newText, x: placedAt.x, y: placedAt.y, width: boxSize.width, height: boxSize.height, fontSize, color: textColor, bold: isBold, italic: isItalic, underline: isUnderline, fontFamily };
+      setTextBoxes((current) => [...current.filter((box) => box.id !== activeTextBoxId), saved]);
+    }
+    setPlacedAt(null);
+    setIsTextEditing(false);
+    setActiveTextBoxId(null);
+  }, [placedAt, activeTextBoxId, pageNumber, newText, boxSize, fontSize, textColor, isBold, isItalic, isUnderline, fontFamily]);
   const addImageFile = useCallback(async (file: File) => {
     if (isExported || !file.type.startsWith("image/")) return;
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) { setNotice("Please choose a PNG, JPG or WebP image."); return; }
@@ -54,15 +63,6 @@ export default function EditorPage() {
   }, [isExported, pageNumber, placedAt, finishTextEditing]);
   const updateImage = useCallback((id: string, patch: Partial<PlacedImage>) => { if (!isExported) setImages(current => current.map(item => item.id === id ? { ...item, ...patch } : item)); }, [isExported]);
   const deleteImage = useCallback(() => { if (!isExported && activeImageId) setImages(current => current.filter(item => item.id !== activeImageId)); setActiveImageId(null); }, [isExported, activeImageId]);
-  const finishTextEditing = useCallback(() => {
-    if (placedAt && activeTextBoxId) {
-      const saved: PlacedTextBox = { id: activeTextBoxId, pageNumber, text: newText, x: placedAt.x, y: placedAt.y, width: boxSize.width, height: boxSize.height, fontSize, color: textColor, bold: isBold, italic: isItalic, underline: isUnderline, fontFamily };
-      setTextBoxes((current) => [...current.filter((box) => box.id !== activeTextBoxId), saved]);
-    }
-    setPlacedAt(null);
-    setIsTextEditing(false);
-    setActiveTextBoxId(null);
-  }, [placedAt, activeTextBoxId, pageNumber, newText, boxSize, fontSize, textColor, isBold, isItalic, isUnderline, fontFamily]);
   const createTextBox = useCallback(() => {
     if (isExported) return;
     if (placedAt) finishTextEditing();
