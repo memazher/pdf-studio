@@ -325,7 +325,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, images = [], act
           }}>↷</button>
           <button title="Crop mode" aria-label="Toggle crop mode" className={cropMode ? "selected" : ""} onClick={() => setCropMode(value => !value)}>✂</button>
           <select aria-label="Image colour filter" value={image.filter} onChange={e => updateImageWithUndo({ filter: e.target.value as PlacedImage["filter"] })}><option value="none">◉</option><option value="grayscale">Gray</option><option value="bw">B/W</option><option value="sepia">Sepia</option><option value="vivid">Color+</option></select>
-          <button title="Reset crop" aria-label="Reset crop" onClick={() => updateImageWithUndo({ cropX: 0, cropY: 0, cropWidth: 1, cropHeight: 1 })}>↺</button><button title="Done" aria-label="Done" onClick={() => { setCropMode(false); onDoneImage?.(); }}>✓</button><button title="Delete" aria-label="Delete image" onClick={onDeleteImage}>⌫</button>
+          <button title="Done" aria-label="Done" onClick={() => { setCropMode(false); onDoneImage?.(); }}>✓</button><button title="Delete" aria-label="Delete image" onClick={onDeleteImage}>⌫</button>
         </div>}
       </div>;
     })}
