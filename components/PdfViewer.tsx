@@ -300,8 +300,19 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, images = [], act
         {active && !locked && <div className="pdf-image-toolbar" onPointerDown={event => event.stopPropagation()}>
           <button title="Decrease image size by 5%" aria-label="Decrease image size" onClick={() => { const centerX = image.x + image.width / 2; const centerY = image.y + image.height / 2; const factor = Math.max(40 / image.width, 40 / image.height, 0.95); const width = image.width * factor; const height = image.height * factor; updateImageWithUndo({ width, height, x: Math.max(0, centerX - width / 2), y: Math.max(0, centerY - height / 2) }); }}>−</button>
           <button title="Increase image size by 5%" aria-label="Increase image size" onClick={() => { const centerX = image.x + image.width / 2; const centerY = image.y + image.height / 2; const maxFactor = Math.min((2 * Math.min(centerX, pageDimensions.width - centerX)) / image.width, (2 * Math.min(centerY, pageDimensions.height - centerY)) / image.height); const factor = Math.min(1.05, maxFactor); if (factor > 1) { const width = image.width * factor; const height = image.height * factor; updateImageWithUndo({ width, height, x: centerX - width / 2, y: centerY - height / 2 }); } }}>＋</button>
-          <button title="Undo last image edit" aria-label="Undo image edit" disabled={!imageHistoryRef.current.get(image.id)?.length} onClick={undoImage}>↶</button>
-
+          <button title="Undo last image edit" aria-label="Undo image edit" disabled={!imageHistoryRef.current.get(image.id)?.length} onClick={undoImage}>⟲</button>
+          <button title="Rotate left 90°" aria-label="Rotate image left" onClick={async () => {
+            const source = new Image(); source.src = image.dataUrl; await source.decode();
+            const sx = Math.round(source.naturalWidth * image.cropX), sy = Math.round(source.naturalHeight * image.cropY);
+            const sw = Math.max(1, Math.round(source.naturalWidth * image.cropWidth)), sh = Math.max(1, Math.round(source.naturalHeight * image.cropHeight));
+            const canvas = document.createElement("canvas"); canvas.width = sh; canvas.height = sw;
+            const context = canvas.getContext("2d"); if (!context) return;
+            context.translate(canvas.width / 2, canvas.height / 2); context.rotate(-Math.PI / 2);
+            context.drawImage(source, sx, sy, sw, sh, -sw / 2, -sh / 2, sw, sh);
+            const width = image.height, height = image.width;
+            const centerX = image.x + image.width / 2, centerY = image.y + image.height / 2;
+            updateImageWithUndo({ dataUrl: canvas.toDataURL("image/png"), mimeType: "image/png", cropX: 0, cropY: 0, cropWidth: 1, cropHeight: 1, width, height, x: Math.max(0, Math.min(pageDimensions.width - width, centerX - width / 2)), y: Math.max(0, Math.min(pageDimensions.height - height, centerY - height / 2)) });
+          }}>↶</button>
           <button title="Rotate right 90°" aria-label="Rotate image right" onClick={async () => {
             const source = new Image(); source.src = image.dataUrl; await source.decode();
             const sx = Math.round(source.naturalWidth * image.cropX), sy = Math.round(source.naturalHeight * image.cropY);
