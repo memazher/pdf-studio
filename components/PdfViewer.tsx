@@ -142,6 +142,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, images = [], act
   const imageDragRef = useRef<{ id: string; x: number; y: number; startX: number; startY: number } | null>(null);
   const imageGestureRef = useRef<{ id: string; mode: "crop" | "resize"; edge?: "left" | "right" | "top" | "bottom"; corner?: "tl" | "tr" | "bl" | "br"; startX: number; startY: number; cropX: number; cropY: number; cropWidth: number; cropHeight: number; x: number; y: number; width: number; height: number } | null>(null);
   const imageHistoryRef = useRef<Map<string, PlacedImage[]>>(new Map());
+  const [, setImageHistoryVersion] = useState(0);
   const [cropMode, setCropMode] = useState(false);
 
   useEffect(() => {
@@ -246,9 +247,9 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, images = [], act
     <canvas ref={canvasRef} />
     {!thumbnail && pageDimensions.width > 0 && images.filter(image => image.pageNumber === pageNumber).map(image => {
       const active = image.id === activeImageId;
-      const saveImageUndo = () => { const history = imageHistoryRef.current.get(image.id) || []; history.push({ ...image }); if (history.length > 100) history.shift(); imageHistoryRef.current.set(image.id, history); };
+      const saveImageUndo = () => { const history = imageHistoryRef.current.get(image.id) || []; history.push({ ...image }); if (history.length > 100) history.shift(); imageHistoryRef.current.set(image.id, history); setImageHistoryVersion(version => version + 1); };
       const updateImageWithUndo = (patch: Partial<PlacedImage>) => { saveImageUndo(); onUpdateImage?.(image.id, patch); };
-      const undoImage = () => { const history = imageHistoryRef.current.get(image.id) || []; const previous = history.pop(); if (previous) { imageHistoryRef.current.set(image.id, history); onUpdateImage?.(image.id, previous); } };
+      const undoImage = () => { const history = imageHistoryRef.current.get(image.id) || []; const previous = history.pop(); if (previous) { imageHistoryRef.current.set(image.id, history); setImageHistoryVersion(version => version + 1); onUpdateImage?.(image.id, previous); } };
       const filterCss = ({ none: "none", grayscale: "grayscale(1)", bw: "grayscale(1) contrast(2)", sepia: "sepia(1)", vivid: "saturate(1.8)" } as const)[image.filter];
       return <div key={image.id} className={`pdf-image-object ${active ? "active" : ""} ${active && cropMode ? "crop-active" : ""}`} style={{ left: `${image.x / pageDimensions.width * 100}%`, bottom: `${image.y / pageDimensions.height * 100}%`, width: `${image.width / pageDimensions.width * 100}%`, height: `${image.height / pageDimensions.height * 100}%` }} onPointerDown={event => { if (locked) return; event.stopPropagation(); onSelectImage?.(image.id); if ((event.target as Element).closest(".pdf-image-toolbar, .pdf-image-handle")) return; saveImageUndo(); imageDragRef.current = { id: image.id, x: image.x, y: image.y, startX: event.clientX, startY: event.clientY }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={event => {
         const gesture = imageGestureRef.current;
