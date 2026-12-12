@@ -26,7 +26,8 @@ export const FREE_FONT_OPTIONS = [
   { id: "pacifico", name: "Pacifico", url: "https://raw.githubusercontent.com/google/fonts/main/ofl/pacifico/Pacifico-Regular.ttf", category: "Handwriting" },
   { id: "comfortaa", name: "Comfortaa", url: "https://raw.githubusercontent.com/google/fonts/main/ofl/comfortaa/Comfortaa%5Bwght%5D.ttf", category: "Display" },
 ] as const;
-\nexport type DetectedPdfFont = { id: string; name: string; count: number; pages: number[]; fontData?: Uint8Array };
+
+export type DetectedPdfFont = { id: string; name: string; count: number; pages: number[]; fontData?: Uint8Array };
 
 export type ExtractedTextItem = {
   id: string;
