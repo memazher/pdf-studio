@@ -296,7 +296,31 @@ export default function EditorPage() {
       const page = doc.getPage(selectedPdfText.pageNumber - 1);
       // Embed the selected replacement font. The source PDF font is not necessarily extractable.
       const selectedFontOption = FREE_FONT_OPTIONS.find(option => option.id === pdfTextFontId);
-      const replacementFontUrl = selectedFontOption?.url || "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansmath/NotoSansMath-Regular.ttf";
+      const fontVariantFiles: Record<string, Record<string, string>> = {
+        lato: {
+          regular: "Lato-Regular.ttf", medium: "Lato-Medium.ttf", semibold: "Lato-SemiBold.ttf", bold: "Lato-Bold.ttf",
+          italic: "Lato-Italic.ttf", "medium-italic": "Lato-MediumItalic.ttf", "semibold-italic": "Lato-SemiBoldItalic.ttf", "bold-italic": "Lato-BoldItalic.ttf",
+        },
+        poppins: {
+          regular: "Poppins-Regular.ttf", medium: "Poppins-Medium.ttf", semibold: "Poppins-SemiBold.ttf", bold: "Poppins-Bold.ttf",
+          italic: "Poppins-Italic.ttf", "medium-italic": "Poppins-MediumItalic.ttf", "semibold-italic": "Poppins-SemiBoldItalic.ttf", "bold-italic": "Poppins-BoldItalic.ttf",
+        },
+        "fira-sans": {
+          regular: "FiraSans-Regular.ttf", medium: "FiraSans-Medium.ttf", semibold: "FiraSans-SemiBold.ttf", bold: "FiraSans-Bold.ttf",
+          italic: "FiraSans-Italic.ttf", "medium-italic": "FiraSans-MediumItalic.ttf", "semibold-italic": "FiraSans-SemiBoldItalic.ttf", "bold-italic": "FiraSans-BoldItalic.ttf",
+        },
+      };
+      const selectedVariants = fontVariantFiles[pdfTextFontId];
+      const variantKey = pdfTextItalic ? (pdfTextWeight === "regular" ? "italic" : `${pdfTextWeight}-italic`) : pdfTextWeight;
+      if (pdfTextWeight !== "regular" || pdfTextItalic) {
+        if (!selectedVariants?.[variantKey]) {
+          throw new Error("This font family does not have the requested real font variant. Choose Lato, Poppins or Fira Sans for genuine weight and italic styles.");
+        }
+      }
+      const variantFile = selectedVariants?.[variantKey];
+      const replacementFontUrl = variantFile
+        ? `https://raw.githubusercontent.com/google/fonts/main/ofl/${pdfTextFontId === "fira-sans" ? "firasans" : pdfTextFontId}/${variantFile}`
+        : selectedFontOption?.url || "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansmath/NotoSansMath-Regular.ttf";
       const fontResponse = await fetch(replacementFontUrl);
       if (!fontResponse.ok) throw new Error("Could not load the selected font. Check your internet connection or choose another font.");
       doc.registerFontkit(fontkit);
@@ -319,21 +343,14 @@ export default function EditorPage() {
       const alignmentOffset = pdfTextAlignment === "center" ? (alignmentWidth - replacementWidth) / 2 : pdfTextAlignment === "right" ? alignmentWidth - replacementWidth : 0;
       const hex = pdfTextColor.replace("#", "");
       const textRgb = rgb(parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4, 6), 16) / 255);
-      const drawOptions = {
+      page.drawText(pdfTextDraft, {
         x: selectedPdfText.x + Math.max(0, alignmentOffset),
         y: selectedPdfText.y,
         size: replacementSize,
         font,
         color: textRgb,
         maxWidth: alignmentWidth,
-        ...(pdfTextItalic ? { xSkew: degrees(12) } : {}),
-      };
-      // Simulate heavier weights by laying down subtle adjacent copies; this works with any embedded font.
-      const weightCopies = pdfTextWeight === "bold" ? 3 : pdfTextWeight === "semibold" ? 2 : pdfTextWeight === "medium" ? 1 : 0;
-      page.drawText(pdfTextDraft, drawOptions);
-      for (let i = 1; i <= weightCopies; i++) {
-        page.drawText(pdfTextDraft, { ...drawOptions, x: drawOptions.x + i * 0.18 });
-      }
+      });
       const saved = await doc.save();
       setPdfBytes(new Uint8Array(saved));
       setSelectedPdfText(null);
@@ -530,7 +547,7 @@ export default function EditorPage() {
         <button onClick={() => changeZoom(0.1)} aria-label="Zoom in" disabled={scale >= 2.5}><ZoomIn size={16} /></button>
       </div>
       {selectedPdfText && !isExported && <div className="pdf-text-selection-panel"><span><strong>Selected PDF text</strong><span className="pdf-text-selection-value">{selectedPdfText.text}</span></span><div className="pdf-text-selection-actions"><button type="button" className="pdf-text-edit-action" onClick={openPdfTextEditor}><PenLine size={14} /> Edit Text</button><button type="button" onClick={() => setSelectedPdfText(null)}>Clear</button></div></div>}
-      {showPdfTextEditor && selectedPdfText && typeof document !== "undefined" && createPortal(<div className="pdf-text-edit-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowPdfTextEditor(false); }}><section className="pdf-text-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="pdf-text-edit-title"><div className="pdf-text-edit-heading"><div><strong id="pdf-text-edit-title">Edit existing PDF text</strong><small>Page {selectedPdfText.pageNumber}</small></div><button type="button" onClick={() => setShowPdfTextEditor(false)} aria-label="Close editor">×</button></div><div className="pdf-text-source-info" aria-label="Detected original text properties"><div><span>Detected font</span><strong>{selectedPdfText.fontFamily || selectedPdfText.fontName || "Unknown"}</strong></div><div><span>Original size</span><strong>{selectedPdfText.fontSize.toFixed(1)} pt</strong></div></div><div className="pdf-text-style-controls"><label htmlFor="pdf-existing-text-font">Replacement font</label><select id="pdf-existing-text-font" value={pdfTextFontId} onChange={event => setPdfTextFontId(event.target.value)}><option value="noto-sans-math">Noto Sans Math (Unicode)</option>{FREE_FONT_OPTIONS.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}</select><label htmlFor="pdf-existing-text-weight">Weight</label><select id="pdf-existing-text-weight" value={pdfTextWeight} onChange={event => setPdfTextWeight(event.target.value as "regular" | "medium" | "semibold" | "bold")}><option value="regular">Regular</option><option value="medium">Medium</option><option value="semibold">SemiBold</option><option value="bold">Bold</option></select><label htmlFor="pdf-existing-text-italic">Italic</label><input id="pdf-existing-text-italic" type="checkbox" checked={pdfTextItalic} onChange={event => setPdfTextItalic(event.target.checked)} aria-label="Italic replacement text" /><label htmlFor="pdf-existing-text-color">Replacement colour</label><input id="pdf-existing-text-color" type="color" value={pdfTextColor} onChange={event => setPdfTextColor(event.target.value)} aria-label="Replacement text colour" /><label htmlFor="pdf-existing-text-align">Alignment</label><select id="pdf-existing-text-align" value={pdfTextAlignment} onChange={event => setPdfTextAlignment(event.target.value as "left" | "center" | "right")}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></div><label htmlFor="pdf-existing-text-input">Text</label><textarea id="pdf-existing-text-input" value={pdfTextDraft} onChange={event => setPdfTextDraft(event.target.value)} rows={4} /><p>Replacement uses the selected font. Weight options are simulated for compatibility, and Italic applies a slant. The original PDF font is detected for reference; if unavailable, choose the closest match.</p>{pdfTextEditError && <p className="pdf-text-edit-error" role="alert">{pdfTextEditError}</p>}<div className="pdf-text-edit-buttons"><button type="button" className="cancel" onClick={() => setShowPdfTextEditor(false)} disabled={isApplyingPdfText}>Cancel</button><button type="button" className="apply" onClick={() => void applyPdfTextEdit()} disabled={isApplyingPdfText || !pdfTextDraft.trim()}>{isApplyingPdfText ? "Applying…" : "Apply changes"}</button></div></section></div>, document.body)}
+      {showPdfTextEditor && selectedPdfText && typeof document !== "undefined" && createPortal(<div className="pdf-text-edit-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowPdfTextEditor(false); }}><section className="pdf-text-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="pdf-text-edit-title"><div className="pdf-text-edit-heading"><div><strong id="pdf-text-edit-title">Edit existing PDF text</strong><small>Page {selectedPdfText.pageNumber}</small></div><button type="button" onClick={() => setShowPdfTextEditor(false)} aria-label="Close editor">×</button></div><div className="pdf-text-source-info" aria-label="Detected original text properties"><div><span>Detected font</span><strong>{selectedPdfText.fontFamily || selectedPdfText.fontName || "Unknown"}</strong></div><div><span>Original size</span><strong>{selectedPdfText.fontSize.toFixed(1)} pt</strong></div></div><div className="pdf-text-style-controls"><label htmlFor="pdf-existing-text-font">Replacement font</label><select id="pdf-existing-text-font" value={pdfTextFontId} onChange={event => setPdfTextFontId(event.target.value)}><option value="noto-sans-math">Noto Sans Math (Unicode)</option>{FREE_FONT_OPTIONS.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}</select><label htmlFor="pdf-existing-text-weight">Weight</label><select id="pdf-existing-text-weight" value={pdfTextWeight} onChange={event => setPdfTextWeight(event.target.value as "regular" | "medium" | "semibold" | "bold")}><option value="regular">Regular</option><option value="medium">Medium</option><option value="semibold">SemiBold</option><option value="bold">Bold</option></select><label htmlFor="pdf-existing-text-italic">Italic</label><select id="pdf-existing-text-italic" value={pdfTextItalic ? "italic" : "normal"} onChange={event => setPdfTextItalic(event.target.value === "italic")}><option value="normal">Normal</option><option value="italic">Italic</option></select><label htmlFor="pdf-existing-text-color">Replacement colour</label><input id="pdf-existing-text-color" type="color" value={pdfTextColor} onChange={event => setPdfTextColor(event.target.value)} aria-label="Replacement text colour" /><label htmlFor="pdf-existing-text-align">Alignment</label><select id="pdf-existing-text-align" value={pdfTextAlignment} onChange={event => setPdfTextAlignment(event.target.value as "left" | "center" | "right")}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></div><label htmlFor="pdf-existing-text-input">Text</label><textarea id="pdf-existing-text-input" value={pdfTextDraft} onChange={event => setPdfTextDraft(event.target.value)} rows={4} /><p>Real font files are used for Regular, Medium, SemiBold, Bold and Italic in Lato, Poppins and Fira Sans. Other font families support Regular only. The original PDF font is detected for reference; choose a matching family and style when available.</p>{pdfTextEditError && <p className="pdf-text-edit-error" role="alert">{pdfTextEditError}</p>}<div className="pdf-text-edit-buttons"><button type="button" className="cancel" onClick={() => setShowPdfTextEditor(false)} disabled={isApplyingPdfText}>Cancel</button><button type="button" className="apply" onClick={() => void applyPdfTextEdit()} disabled={isApplyingPdfText || !pdfTextDraft.trim()}>{isApplyingPdfText ? "Applying…" : "Apply changes"}</button></div></section></div>, document.body)}
       {searchOpen && <div className="pdf-search-panel">
         <Search size={17} />
         <input type="search" value={searchQuery} onChange={event => { setSearchQuery(event.target.value); setSearchResultIndex(0); }} placeholder="Search text in this PDF…" aria-label="Search text in PDF" autoFocus />
