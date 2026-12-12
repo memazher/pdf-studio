@@ -248,7 +248,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
   return <div ref={canvasWrapRef} className={thumbnail ? "pdf-thumb-canvas" : "pdf-page-canvas"} onPointerDown={(event) => {
     if (thumbnail || locked || !placedAt || !onPlaceText || !pageDimensions.width || !pageDimensions.height) return;
     const target = event.target;
-    if (target instanceof Element && target.closest(".pdf-floating-textbox-bar, .pdf-floating-textbox-input, .pdf-floating-resize, button, input, select, label")) return;
+    if (target instanceof Element && target.closest(".pdf-text-select-hitbox, .pdf-floating-textbox-bar, .pdf-floating-textbox-input, .pdf-floating-resize, button, input, select, label")) return;
     dragRef.current = { x: placedAt.x, y: placedAt.y, startX: event.clientX, startY: event.clientY, mode: "move" };
     event.currentTarget.setPointerCapture(event.pointerId);
   }} onPointerMove={(event) => {
