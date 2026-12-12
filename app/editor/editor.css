@@ -192,3 +192,92 @@
   .editor-status { gap: 4px; padding: 10px 8px; }
   .pdf-floating-textbox-bar { max-width: calc(100vw - 12px); }
 }
+
+
+/* Improved floating text controls on phones */
+.pdf-font-size-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.pdf-font-size-control > span {
+  font-weight: 600;
+}
+.pdf-floating-textbox-bar .font-size-step {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 7px;
+  font-size: 18px;
+  line-height: 1;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+.pdf-floating-textbox-bar .pdf-font-size-control input[type="number"] {
+  width: 48px;
+  min-width: 48px;
+  height: 30px;
+  padding: 3px 2px;
+  text-align: center;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 700px) {
+  .pdf-floating-textbox {
+    min-width: 100px;
+    min-height: 40px;
+    border-width: 1.5px;
+  }
+  .pdf-floating-textbox-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 8px;
+    max-height: min(34vh, 190px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .pdf-floating-textbox-bar .font-size-step {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    font-size: 21px;
+  }
+  .pdf-floating-textbox-bar .pdf-font-size-control input[type="number"] {
+    width: 50px;
+    min-width: 50px;
+    height: 36px;
+    font-size: 16px;
+  }
+  .pdf-floating-textbox-bar label {
+    min-height: 36px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .pdf-floating-textbox-bar button {
+    min-width: 38px;
+    min-height: 38px;
+    font-size: 14px;
+  }
+  .pdf-floating-drag-handle {
+    min-height: 38px;
+    padding: 6px 8px;
+  }
+  .pdf-floating-resize {
+    right: -9px;
+    bottom: -9px;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+  }
+}
+@media (max-width: 420px) {
+  .pdf-floating-textbox-bar {
+    max-width: calc(100vw - 12px);
+    transform: none;
+    gap: 5px;
+  }
+}
