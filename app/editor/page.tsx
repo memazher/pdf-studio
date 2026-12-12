@@ -6,7 +6,7 @@ import {
   ArrowLeft, Download, FileText, MousePointer2, ZoomIn, ZoomOut,
   Type, Image as ImageIcon, Search, PenLine, ChevronLeft, ChevronRight
 } from "lucide-react";
-import PdfViewer, { FREE_FONT_OPTIONS, type DetectedPdfFont, type ExtractedTextItem } from "@/components/PdfViewer";
+import PdfViewer, { FREE_FONT_OPTIONS, type DetectedPdfFont, type ExtractedTextItem, type PlacedTextBox } from "@/components/PdfViewer";
 import fontkit from "@pdf-lib/fontkit";
 import { loadCurrentPdf } from "@/lib/pdf-storage";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
@@ -21,6 +21,9 @@ export default function EditorPage() {
   const [pageNumber, setPageNumber] = useState(1);
   const [scale, setScale] = useState(1);
   const [newText, setNewText] = useState("");
+  const [textBoxes, setTextBoxes] = useState<PlacedTextBox[]>([]);
+  const [activeTextBoxId, setActiveTextBoxId] = useState<string | null>(null);
+  const [isExported, setIsExported] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [notice, setNotice] = useState("");
   const [placedAt, setPlacedAt] = useState<{ x: number; y: number } | null>(null);
@@ -33,17 +36,40 @@ export default function EditorPage() {
   const [isUnderline, setIsUnderline] = useState(false);
   const [fontFamily, setFontFamily] = useState("Helvetica");
   const [detectedFonts, setDetectedFonts] = useState<DetectedPdfFont[]>([]);
-  const handlePlaceText = useCallback((point: { x: number; y: number }) => setPlacedAt(point), []);
-  const handleResizeText = useCallback((size: { width: number; height: number }) => setBoxSize(size), []);
-  const createTextBox = useCallback(() => { setPlacedAt({ x: 72, y: 640 }); setNewText((current) => current || ""); setIsTextEditing(true); }, []);
-  const deleteTextBox = useCallback(() => { setPlacedAt(null); setNewText(""); setIsTextEditing(false); }, []);
+  const handlePlaceText = useCallback((point: { x: number; y: number }) => { if (!isExported) setPlacedAt(point); }, [isExported]);
+  const handleResizeText = useCallback((size: { width: number; height: number }) => { if (!isExported) setBoxSize(size); }, [isExported]);
+  const finishTextEditing = useCallback(() => {
+    if (placedAt && activeTextBoxId) {
+      const saved: PlacedTextBox = { id: activeTextBoxId, pageNumber, text: newText, x: placedAt.x, y: placedAt.y, width: boxSize.width, height: boxSize.height, fontSize, color: textColor, bold: isBold, italic: isItalic, underline: isUnderline, fontFamily };
+      setTextBoxes((current) => [...current.filter((box) => box.id !== activeTextBoxId), saved]);
+    }
+    setPlacedAt(null);
+    setIsTextEditing(false);
+    setActiveTextBoxId(null);
+  }, [placedAt, activeTextBoxId, pageNumber, newText, boxSize, fontSize, textColor, isBold, isItalic, isUnderline, fontFamily]);
+  const createTextBox = useCallback(() => {
+    if (isExported) return;
+    if (placedAt) finishTextEditing();
+    const id = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `textbox-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    setActiveTextBoxId(id); setPlacedAt({ x: 72, y: 640 }); setNewText("");
+    setBoxSize({ width: 220, height: 64 }); setFontSize(12); setTextColor("#222222");
+    setIsBold(false); setIsItalic(false); setIsUnderline(false); setFontFamily("Helvetica"); setIsTextEditing(true);
+  }, [isExported, placedAt, finishTextEditing]);
+  const selectTextBox = useCallback((box: PlacedTextBox) => {
+    if (isExported) return;
+    setActiveTextBoxId(box.id); setPlacedAt({ x: box.x, y: box.y }); setNewText(box.text);
+    setBoxSize({ width: box.width, height: box.height }); setFontSize(box.fontSize); setTextColor(box.color);
+    setIsBold(box.bold); setIsItalic(box.italic); setIsUnderline(box.underline); setFontFamily(box.fontFamily);
+    setPageNumber(box.pageNumber); setIsTextEditing(true);
+  }, [isExported]);
+  const deleteTextBox = useCallback(() => {
+    if (isExported) return;
+    if (activeTextBoxId) setTextBoxes((current) => current.filter((box) => box.id !== activeTextBoxId));
+    setPlacedAt(null); setNewText(""); setIsTextEditing(false); setActiveTextBoxId(null);
+  }, [isExported, activeTextBoxId]);
   const handlePageCount = useCallback((count: number) => setPageCount(count), []);
   const handleTextItems = useCallback((_items: ExtractedTextItem[]) => {}, []);
   const handleFontAnalysis = useCallback((fonts: DetectedPdfFont[]) => setDetectedFonts(fonts), []);
-
-  useEffect(() => {
-    setPlacedAt(null);
-  }, [pageNumber]);
 
   useEffect(() => {
     let cancelled = false;
@@ -76,48 +102,46 @@ export default function EditorPage() {
     setNotice("");
     try {
       const pdfDoc = await PDFDocument.load(new Uint8Array(pdfBytes));
-      if (newText.trim() && placedAt) {
-        const page = pdfDoc.getPage(pageNumber - 1);
-        let font;
-        if (fontFamily.startsWith("pdf:")) {
-          const selectedPdfFont = detectedFonts.find((item) => item.id === fontFamily.slice(4));
-          if (!selectedPdfFont?.fontData) {
-            throw new Error("This PDF font was detected by name only; its original font file cannot be reused. Please choose a font from the Free Fonts library.");
+      const boxesToExport = [...textBoxes.filter((box) => box.id !== activeTextBoxId)];
+      if (placedAt && activeTextBoxId) boxesToExport.push({ id: activeTextBoxId, pageNumber, text: newText, x: placedAt.x, y: placedAt.y, width: boxSize.width, height: boxSize.height, fontSize, color: textColor, bold: isBold, italic: isItalic, underline: isUnderline, fontFamily });
+      const fontCache = new Map<string, any>();
+      for (const box of boxesToExport) {
+        if (!box.text.trim()) continue;
+        const page = pdfDoc.getPage(box.pageNumber - 1);
+        const fontKey = `${box.fontFamily}|${box.bold}|${box.italic}`;
+        let font = fontCache.get(fontKey);
+        if (!font) {
+          if (box.fontFamily.startsWith("pdf:")) {
+            const selected = detectedFonts.find((item) => item.id === box.fontFamily.slice(4));
+            if (!selected?.fontData) throw new Error("A detected PDF font has no reusable font file. Choose a font from Free Fonts.");
+            pdfDoc.registerFontkit(fontkit); font = await pdfDoc.embedFont(selected.fontData);
+          } else if (box.fontFamily.startsWith("free:")) {
+            const selected = FREE_FONT_OPTIONS.find((item) => item.id === box.fontFamily.slice(5));
+            if (!selected) throw new Error("Please choose a valid font.");
+            const response = await fetch(selected.url);
+            if (!response.ok) throw new Error(`Could not load ${selected.name}. Check your internet connection and try again.`);
+            pdfDoc.registerFontkit(fontkit);
+            try { font = await pdfDoc.embedFont(new Uint8Array(await response.arrayBuffer())); }
+            catch { throw new Error(`${selected.name} could not be embedded. Please choose another font.`); }
+          } else {
+            const base = box.fontFamily === "TimesRoman" ? "TimesRoman" : box.fontFamily === "Courier" ? "Courier" : "Helvetica";
+            const standard = base === "TimesRoman"
+              ? (box.bold && box.italic ? StandardFonts.TimesRomanBoldItalic : box.bold ? StandardFonts.TimesRomanBold : box.italic ? StandardFonts.TimesRomanItalic : StandardFonts.TimesRoman)
+              : base === "Courier"
+                ? (box.bold && box.italic ? StandardFonts.CourierBoldOblique : box.bold ? StandardFonts.CourierBold : box.italic ? StandardFonts.CourierOblique : StandardFonts.Courier)
+                : (box.bold && box.italic ? StandardFonts.HelveticaBoldOblique : box.bold ? StandardFonts.HelveticaBold : box.italic ? StandardFonts.HelveticaOblique : StandardFonts.Helvetica);
+            font = await pdfDoc.embedFont(standard);
           }
-          pdfDoc.registerFontkit(fontkit);
-          font = await pdfDoc.embedFont(selectedPdfFont.fontData);
-        } else if (fontFamily.startsWith("free:")) {
-          const selectedFreeFont = FREE_FONT_OPTIONS.find((item) => item.id === fontFamily.slice(5));
-          if (!selectedFreeFont) throw new Error("Please choose a valid font.");
-          const response = await fetch(selectedFreeFont.url);
-          if (!response.ok) throw new Error(`Could not load ${selectedFreeFont.name}. Please check your internet connection and try again.`);
-          const fontBytes = new Uint8Array(await response.arrayBuffer());
-          pdfDoc.registerFontkit(fontkit);
-          try {
-            font = await pdfDoc.embedFont(fontBytes);
-          } catch {
-            throw new Error(`${selectedFreeFont.name} could not be embedded in this PDF. Please choose another font.`);
-          }
-        } else {
-          const fontBase = fontFamily === "TimesRoman" ? "TimesRoman" : fontFamily === "Courier" ? "Courier" : "Helvetica";
-          const fontName = fontBase === "TimesRoman"
-            ? (isBold && isItalic ? StandardFonts.TimesRomanBoldItalic : isBold ? StandardFonts.TimesRomanBold : isItalic ? StandardFonts.TimesRomanItalic : StandardFonts.TimesRoman)
-            : fontBase === "Courier"
-              ? (isBold && isItalic ? StandardFonts.CourierBoldOblique : isBold ? StandardFonts.CourierBold : isItalic ? StandardFonts.CourierOblique : StandardFonts.Courier)
-              : (isBold && isItalic ? StandardFonts.HelveticaBoldOblique : isBold ? StandardFonts.HelveticaBold : isItalic ? StandardFonts.HelveticaOblique : StandardFonts.Helvetica);
-          font = await pdfDoc.embedFont(fontName);
+          fontCache.set(fontKey, font);
         }
-        const hex = textColor.replace("#", "");
-        const red = parseInt(hex.slice(0, 2), 16) / 255;
-        const green = parseInt(hex.slice(2, 4), 16) / 255;
-        const blue = parseInt(hex.slice(4, 6), 16) / 255;
-        const textToDraw = newText.trim();
-        const textY = placedAt.y + boxSize.height - fontSize;
-        const pdfColor = rgb(red, green, blue);
-        page.drawText(textToDraw, { x: placedAt.x, y: textY, size: fontSize, font, color: pdfColor, maxWidth: boxSize.width, lineHeight: fontSize * 1.2 });
-        if (isUnderline && !textToDraw.includes("\\n")) {
-          const underlineWidth = Math.min(font.widthOfTextAtSize(textToDraw, fontSize), boxSize.width);
-          page.drawLine({ start: { x: placedAt.x, y: textY - 2 }, end: { x: placedAt.x + underlineWidth, y: textY - 2 }, thickness: Math.max(0.6, fontSize / 16), color: pdfColor });
+        const hex = box.color.replace("#", "");
+        const pdfColor = rgb(parseInt(hex.slice(0,2),16)/255, parseInt(hex.slice(2,4),16)/255, parseInt(hex.slice(4,6),16)/255);
+        const text = box.text.trim();
+        const textY = box.y + box.height - box.fontSize;
+        page.drawText(text, { x: box.x, y: textY, size: box.fontSize, font, color: pdfColor, maxWidth: box.width, lineHeight: box.fontSize * 1.2 });
+        if (box.underline && !text.includes("\\n")) {
+          const width = Math.min(font.widthOfTextAtSize(text, box.fontSize), box.width);
+          page.drawLine({ start: { x: box.x, y: textY - 2 }, end: { x: box.x + width, y: textY - 2 }, thickness: Math.max(0.6, box.fontSize / 16), color: pdfColor });
         }
       }
       const output = await pdfDoc.save();
@@ -132,7 +156,11 @@ export default function EditorPage() {
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(downloadUrl);
-      setNotice("Your PDF has been downloaded.");
+      setIsExported(true);
+      setPlacedAt(null);
+      setIsTextEditing(false);
+      setActiveTextBoxId(null);
+      setNotice("Your PDF has been downloaded. Text editing is now locked.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not export this PDF.");
     } finally {
@@ -153,11 +181,11 @@ export default function EditorPage() {
         <button className="icon-button" onClick={() => router.push("/")} aria-label="Back to home"><ArrowLeft size={18} /></button>
         <div className="editor-brand"><span className="brand-mark"><FileText size={17} /></span><b>PDF<span className="brand-accent">Studio</span></b></div>
         <div className="document-name" title={fileName}>{fileName}</div>
-        <button className="export-button" onClick={exportPdf} disabled={isExporting} title="Download the PDF"><Download size={16} /> {isExporting ? "Exporting…" : "Export"}</button>
+        <button className="export-button" onClick={exportPdf} disabled={isExporting || isExported} title={isExported ? "Export completed — editing locked" : "Download the PDF"}><Download size={16} /> {isExporting ? "Exporting…" : "Export"}</button>
       </header>
       <div className="editor-toolbar">
         <button className="tool-active"><MousePointer2 size={16} /> Select</button>
-        <button className="tool-active" onClick={createTextBox} title="Create a floating text box"><Type size={16} /> Add text</button>
+        <button className="tool-active" onClick={createTextBox} disabled={isExported} title="Create a floating text box"><Type size={16} /> Add text</button>
         <button disabled title="Coming in the editing milestone"><ImageIcon size={16} /> Image</button>
         <button disabled title="Coming in the editing milestone"><Search size={16} /> Find</button>
         <button disabled title="Coming in the editing milestone"><PenLine size={16} /> Annotate</button>
@@ -174,11 +202,11 @@ export default function EditorPage() {
               <span className="zoom-label">{Math.round(scale * 100)}%</span>
               <button className="icon-button" onClick={() => changeZoom(0.1)} aria-label="Zoom in" disabled={scale >= 2.5}><ZoomIn size={17} /></button>
             </div>
-            <button className="icon-button" onClick={() => setPageNumber((p) => Math.max(1, p - 1))} disabled={pageNumber <= 1} aria-label="Previous page"><ChevronLeft size={17} /></button>
+            <button className="icon-button" onClick={() => { if (placedAt) finishTextEditing(); setPageNumber((p) => Math.max(1, p - 1)); }} disabled={pageNumber <= 1} aria-label="Previous page"><ChevronLeft size={17} /></button>
             <span>Page <strong>{pageNumber}</strong> of {pageCount || "…"}</span>
-            <button className="icon-button" onClick={() => setPageNumber((p) => Math.min(pageCount, p + 1))} disabled={!pageCount || pageNumber >= pageCount} aria-label="Next page"><ChevronRight size={17} /></button>
+            <button className="icon-button" onClick={() => { if (placedAt) finishTextEditing(); setPageNumber((p) => Math.min(pageCount, p + 1)); }} disabled={!pageCount || pageNumber >= pageCount} aria-label="Next page"><ChevronRight size={17} /></button>
           </div>
-          <div className="font-analysis-panel"><div><strong>Fonts found in this PDF</strong><span>{detectedFonts.length ? `${detectedFonts.length} font families · whole document` : "Scanning document fonts…"}</span></div>{detectedFonts.length ? <div className="font-analysis-list">{detectedFonts.map((font) => <span key={font.name} title={`Used ${font.count} times on pages ${font.pages.join(", ")}`}>{font.name} <small>×{font.count}</small></span>)}</div> : null}<small>Detected fonts are for reference. Floating text uses the selectable embedded-safe font families below.</small></div><div className="pdf-canvas-stage"><PdfViewer pdfData={pdfBytes} onPageCount={handlePageCount} onTextItems={handleTextItems} onFontAnalysis={handleFontAnalysis} detectedFonts={detectedFonts} pageNumber={pageNumber} scale={scale} onPlaceText={handlePlaceText} onResizeText={handleResizeText} onTextChange={setNewText} onTextSizeChange={setFontSize} onTextColorChange={setTextColor} fontFamily={fontFamily} onFontFamilyChange={setFontFamily} onBoldChange={setIsBold} onItalicChange={setIsItalic} onUnderlineChange={setIsUnderline} onDoneEditing={() => setIsTextEditing(false)} onDeleteText={deleteTextBox} onEditText={() => setIsTextEditing(true)} placedText={newText} placedAt={placedAt} boxSize={boxSize} placedTextSize={fontSize} placedTextColor={textColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} /></div>
+          <div className="font-analysis-panel"><div><strong>Fonts found in this PDF</strong><span>{detectedFonts.length ? `${detectedFonts.length} font families · whole document` : "Scanning document fonts…"}</span></div>{detectedFonts.length ? <div className="font-analysis-list">{detectedFonts.map((font) => <span key={font.name} title={`Used ${font.count} times on pages ${font.pages.join(", ")}`}>{font.name} <small>×{font.count}</small></span>)}</div> : null}<small>Detected fonts are for reference. Floating text uses the selectable embedded-safe font families below.</small></div><div className="pdf-canvas-stage"><PdfViewer pdfData={pdfBytes} textBoxes={textBoxes} activeTextBoxId={activeTextBoxId} onSelectTextBox={selectTextBox} locked={isExported} onPageCount={handlePageCount} onTextItems={handleTextItems} onFontAnalysis={handleFontAnalysis} detectedFonts={detectedFonts} pageNumber={pageNumber} scale={scale} onPlaceText={handlePlaceText} onResizeText={handleResizeText} onTextChange={setNewText} onTextSizeChange={setFontSize} onTextColorChange={setTextColor} fontFamily={fontFamily} onFontFamilyChange={setFontFamily} onBoldChange={setIsBold} onItalicChange={setIsItalic} onUnderlineChange={setIsUnderline} onDoneEditing={finishTextEditing} onDeleteText={deleteTextBox} onEditText={() => setIsTextEditing(true)} placedText={newText} placedAt={placedAt} boxSize={boxSize} placedTextSize={fontSize} placedTextColor={textColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} /></div>
         </div>
         
       </section>
