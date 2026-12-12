@@ -825,3 +825,14 @@
 .page-organizer-preview .pdf-thumbnail-placeholder{display:block;width:100%;aspect-ratio:3/4;min-height:120px;border-radius:4px;background:linear-gradient(90deg,#edf1ee 25%,#f7f9f7 38%,#edf1ee 62%);background-size:400% 100%;}
 .page-organizer-pages.list .pdf-thumbnail-placeholder{min-height:90px;aspect-ratio:3/4;}
 @media(max-width:700px){.page-organizer-pages.grid .pdf-thumbnail-placeholder{min-height:120px;}}
+
+
+/* PDF text search panel and match highlights */
+.pdf-search-panel{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;width:min(100% - 24px,760px);margin:10px auto;padding:9px 12px;border:1px solid #cfe0d5;border-radius:10px;background:#fff;box-shadow:0 3px 12px #19362912;color:#355344}
+.pdf-search-panel input{flex:1 1 180px;min-width:0;height:36px;padding:7px 10px;border:1px solid #d9e4dd;border-radius:7px;outline:none;font-size:14px}
+.pdf-search-panel input:focus{border-color:#4b9b70;box-shadow:0 0 0 2px #4b9b7020}
+.pdf-search-count{flex:0 0 auto;min-width:82px;color:#74847a;font-size:11px;text-align:center;white-space:nowrap}
+.pdf-search-panel button{display:flex;flex:0 0 34px;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid #dce7df;border-radius:7px;background:#f8fbf9;color:#315b43}
+.pdf-search-panel button:disabled{opacity:.35;cursor:not-allowed}
+.pdf-search-highlight{position:absolute;z-index:3;background:rgba(255,220,55,.42);outline:1px solid rgba(224,165,0,.55);border-radius:2px;pointer-events:none}
+@media(max-width:700px){.pdf-search-panel{width:calc(100% - 16px);gap:5px;margin:8px auto;padding:7px}.pdf-search-panel input{font-size:16px;height:40px}.pdf-search-count{min-width:55px;font-size:10px}.pdf-search-panel button{flex-basis:36px;width:36px;height:38px}}
