@@ -880,3 +880,24 @@
   .pdf-text-selection-panel { align-items: flex-start; padding: 9px 11px; }
   .pdf-text-selection-panel button { font-size: 12px; }
 }
+
+
+/* Existing PDF text editor dialog */
+.pdf-text-selection-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.pdf-text-selection-panel .pdf-text-selection-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:5px 9px;border:1px solid #c8d9f5;border-radius:7px;background:#fff;color:#2455a5;font-size:12px}
+.pdf-text-selection-panel .pdf-text-selection-actions .pdf-text-edit-action{background:#2563eb;border-color:#2563eb;color:#fff}
+.pdf-text-edit-backdrop{position:fixed;inset:0;z-index:15000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(15,23,42,.48)}
+.pdf-text-edit-dialog{display:flex;flex-direction:column;gap:10px;width:min(460px,100%);padding:18px;border:1px solid #dbe3ef;border-radius:14px;background:#fff;box-shadow:0 18px 60px #0003;color:#1f2937}
+.pdf-text-edit-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pdf-text-edit-heading>div{display:flex;flex-direction:column;gap:4px}
+.pdf-text-edit-heading strong{font-size:16px}.pdf-text-edit-heading small{font-size:12px;color:#64748b}
+.pdf-text-edit-heading>button{width:34px;height:34px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#475569;font-size:23px;line-height:1}
+.pdf-text-edit-dialog label{font-size:13px;font-weight:600;color:#334155}
+.pdf-text-edit-dialog textarea{box-sizing:border-box;width:100%;min-height:100px;resize:vertical;padding:11px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#111827;font:14px/1.5 Arial,sans-serif;outline:none}
+.pdf-text-edit-dialog textarea:focus{border-color:#3b82f6;box-shadow:0 0 0 3px #3b82f61c}
+.pdf-text-edit-dialog>p{margin:0;color:#64748b;font-size:11px;line-height:1.5}
+.pdf-text-edit-buttons{display:flex;justify-content:flex-end;gap:8px;margin-top:3px}
+.pdf-text-edit-buttons button{min-height:38px;padding:8px 13px;border:1px solid #dbe3ef;border-radius:8px;background:#fff;color:#475569;font-size:13px;font-weight:600}
+.pdf-text-edit-buttons button.apply{border-color:#2563eb;background:#2563eb;color:#fff}
+.pdf-text-edit-buttons button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:700px){.pdf-text-selection-panel{flex-wrap:wrap}.pdf-text-selection-actions{width:100%;justify-content:flex-end}.pdf-text-edit-backdrop{align-items:flex-end;padding:10px}.pdf-text-edit-dialog{padding:16px;border-radius:16px 16px 12px 12px;margin-bottom:env(safe-area-inset-bottom)}.pdf-text-edit-dialog textarea{font-size:16px}}
