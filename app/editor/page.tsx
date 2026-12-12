@@ -32,6 +32,10 @@ export default function EditorPage() {
   const [canRedo, setCanRedo] = useState(false);
   const [showAddPageMenu, setShowAddPageMenu] = useState(false);
   const [showPageOrganizer, setShowPageOrganizer] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResultIndex, setSearchResultIndex] = useState(0);
+  const [extractedTextItems, setExtractedTextItems] = useState<ExtractedTextItem[]>([]);
   const historyRef = useRef<Array<{ textBoxes: PlacedTextBox[]; images: PlacedImage[]; pdfBytes: Uint8Array; pageCount: number }>>([]);
   const futureRef = useRef<Array<{ textBoxes: PlacedTextBox[]; images: PlacedImage[]; pdfBytes: Uint8Array; pageCount: number }>>([]);
   const [isExporting, setIsExporting] = useState(false);
@@ -248,7 +252,18 @@ export default function EditorPage() {
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not rotate selected pages."); }
   }, [isExported, pdfBytes, pushHistory]);
   const handlePageCount = useCallback((count: number) => setPageCount(count), []);
-  const handleTextItems = useCallback((_items: ExtractedTextItem[]) => { void _items; }, []);
+  const handleTextItems = useCallback((items: ExtractedTextItem[]) => setExtractedTextItems(items), []);
+  const searchResults = searchQuery.trim()
+    ? extractedTextItems.filter(item => item.text.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase()))
+    : [];
+  const navigateSearchResult = (direction: number) => {
+    if (!searchResults.length) return;
+    const next = (searchResultIndex + direction + searchResults.length) % searchResults.length;
+    setSearchResultIndex(next);
+    if (placedAt) finishTextEditing();
+    setActiveImageId(null);
+    setPageNumber(searchResults[next].pageNumber);
+  };
   const handleFontAnalysis = useCallback((fonts: DetectedPdfFont[]) => setDetectedFonts(fonts), []);
 
   useEffect(() => {
@@ -401,13 +416,21 @@ export default function EditorPage() {
         <button onClick={undo} disabled={isExported || !canUndo} title="Undo (Ctrl+Z)" aria-label="Undo"><Undo2 size={16} /> Undo</button>
         <button onClick={redo} disabled={isExported || !canRedo} title="Redo (Ctrl+Y)" aria-label="Redo"><Redo2 size={16} /> Redo</button>
         <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={event => { const file = event.target.files?.[0]; if (file) void addImageFile(file); event.currentTarget.value = ""; }} />
-        <button disabled title="Coming in the editing milestone"><Search size={16} /> Find</button>
+        <button className={searchOpen ? "tool-active" : ""} onClick={() => setSearchOpen(value => !value)} aria-expanded={searchOpen} title="Find text in PDF"><Search size={16} /> Find</button>
         <button disabled title="Coming in the editing milestone"><PenLine size={16} /> Annotate</button>
         <span className="toolbar-spacer" />
         <button onClick={() => changeZoom(-0.1)} aria-label="Zoom out" disabled={scale <= 0.5}><ZoomOut size={16} /></button>
         <span className="zoom-label">{Math.round(scale * 100)}%</span>
         <button onClick={() => changeZoom(0.1)} aria-label="Zoom in" disabled={scale >= 2.5}><ZoomIn size={16} /></button>
       </div>
+      {searchOpen && <div className="pdf-search-panel">
+        <Search size={17} />
+        <input type="search" value={searchQuery} onChange={event => { setSearchQuery(event.target.value); setSearchResultIndex(0); }} placeholder="Search text in this PDF…" aria-label="Search text in PDF" autoFocus />
+        <span className="pdf-search-count">{searchQuery.trim() ? (searchResults.length ? `${Math.min(searchResultIndex + 1, searchResults.length)} of ${searchResults.length}` : "No results") : "Enter text to search"}</span>
+        <button type="button" onClick={() => navigateSearchResult(-1)} disabled={!searchResults.length} aria-label="Previous result" title="Previous result"><ChevronLeft size={17} /></button>
+        <button type="button" onClick={() => navigateSearchResult(1)} disabled={!searchResults.length} aria-label="Next result" title="Next result"><ChevronRight size={17} /></button>
+        <button type="button" onClick={() => { setSearchOpen(false); setSearchQuery(""); setSearchResultIndex(0); }} aria-label="Close search" title="Close search">✕</button>
+      </div>}
       <section className="editor-workspace">
                 <div className="document-stage">
           <div className="document-navigation">
@@ -416,7 +439,7 @@ export default function EditorPage() {
             <button className="icon-button" onClick={() => { if (placedAt) finishTextEditing(); setPageNumber((p) => Math.min(pageCount, p + 1)); }} disabled={!pageCount || pageNumber >= pageCount} aria-label="Next page"><ChevronRight size={17} /></button>
             <button className="delete-page-button" onClick={() => void deleteCurrentPage()} disabled={isExported || pageCount <= 1} aria-label={`Delete page ${pageNumber}`} title={pageCount <= 1 ? "A PDF must contain at least one page" : `Delete current page ${pageNumber}`}><Trash2 size={16} /><span>Delete Page</span></button>
           </div>
-          <div className="font-analysis-panel"><div><strong>Fonts found in this PDF</strong><span>{detectedFonts.length ? `${detectedFonts.length} font families · whole document` : "Scanning document fonts…"}</span></div>{detectedFonts.length ? <div className="font-analysis-list">{detectedFonts.map((font) => <span key={font.name} title={`Used ${font.count} times on pages ${font.pages.join(", ")}`}>{font.name} <small>×{font.count}</small></span>)}</div> : null}<small>Detected fonts are for reference. Floating text uses the selectable embedded-safe font families below.</small></div><div className="pdf-canvas-stage"><PdfViewer pdfData={pdfBytes} onBeforeImageChange={pushHistory} images={images} activeImageId={activeImageId} onSelectImage={setActiveImageId} onUpdateImage={updateImage} onDoneImage={() => setActiveImageId(null)} onDeleteImage={deleteImage} textBoxes={textBoxes} activeTextBoxId={activeTextBoxId} onSelectTextBox={selectTextBox} locked={isExported} onPageCount={handlePageCount} onTextItems={handleTextItems} onFontAnalysis={handleFontAnalysis} detectedFonts={detectedFonts} pageNumber={pageNumber} scale={scale} onPlaceText={handlePlaceText} onResizeText={handleResizeText} onTextChange={setNewText} onTextSizeChange={setFontSize} onTextColorChange={setTextColor} fontFamily={fontFamily} onFontFamilyChange={setFontFamily} onBoldChange={setIsBold} onItalicChange={setIsItalic} onUnderlineChange={setIsUnderline} onDoneEditing={finishTextEditing} onDeleteText={deleteTextBox} onEditText={() => setIsTextEditing(true)} placedText={newText} placedAt={placedAt} boxSize={boxSize} placedTextSize={fontSize} placedTextColor={textColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} /></div>
+          <div className="font-analysis-panel"><div><strong>Fonts found in this PDF</strong><span>{detectedFonts.length ? `${detectedFonts.length} font families · whole document` : "Scanning document fonts…"}</span></div>{detectedFonts.length ? <div className="font-analysis-list">{detectedFonts.map((font) => <span key={font.name} title={`Used ${font.count} times on pages ${font.pages.join(", ")}`}>{font.name} <small>×{font.count}</small></span>)}</div> : null}<small>Detected fonts are for reference. Floating text uses the selectable embedded-safe font families below.</small></div><div className="pdf-canvas-stage"><PdfViewer pdfData={pdfBytes} onBeforeImageChange={pushHistory} images={images} activeImageId={activeImageId} onSelectImage={setActiveImageId} onUpdateImage={updateImage} onDoneImage={() => setActiveImageId(null)} onDeleteImage={deleteImage} textBoxes={textBoxes} activeTextBoxId={activeTextBoxId} onSelectTextBox={selectTextBox} locked={isExported} onPageCount={handlePageCount} onTextItems={handleTextItems} searchHighlights={searchResults} onFontAnalysis={handleFontAnalysis} detectedFonts={detectedFonts} pageNumber={pageNumber} scale={scale} onPlaceText={handlePlaceText} onResizeText={handleResizeText} onTextChange={setNewText} onTextSizeChange={setFontSize} onTextColorChange={setTextColor} fontFamily={fontFamily} onFontFamilyChange={setFontFamily} onBoldChange={setIsBold} onItalicChange={setIsItalic} onUnderlineChange={setIsUnderline} onDoneEditing={finishTextEditing} onDeleteText={deleteTextBox} onEditText={() => setIsTextEditing(true)} placedText={newText} placedAt={placedAt} boxSize={boxSize} placedTextSize={fontSize} placedTextColor={textColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} /></div>
         </div>
         
       </section>
