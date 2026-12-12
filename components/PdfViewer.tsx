@@ -29,6 +29,12 @@ export const FREE_FONT_OPTIONS = [
 
 export type DetectedPdfFont = { id: string; name: string; count: number; pages: number[]; fontData?: Uint8Array };
 
+
+export type PlacedTextBox = {
+  id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number;
+  fontSize: number; color: string; bold: boolean; italic: boolean; underline: boolean; fontFamily: string;
+};
+
 export type ExtractedTextItem = {
   id: string;
   text: string;
@@ -69,11 +75,19 @@ type Props = {
   isItalic: boolean;
   isUnderline: boolean;
   isTextEditing: boolean;
+  textBoxes: PlacedTextBox[];
+  activeTextBoxId: string | null;
+  onSelectTextBox: (box: PlacedTextBox) => void;
+  locked: boolean;
 };
 
-function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onFontFamilyChange, detectedFonts = [], onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize = { width: 220, height: 64 }, placedTextSize = 16, placedTextColor = "#222222", isBold = false, isItalic = false, isUnderline = false, isTextEditing = true, fontFamily = "Helvetica" }: {
+function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, textBoxes = [], activeTextBoxId = null, onSelectTextBox, locked = false, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onFontFamilyChange, detectedFonts = [], onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize = { width: 220, height: 64 }, placedTextSize = 16, placedTextColor = "#222222", isBold = false, isItalic = false, isUnderline = false, isTextEditing = true, fontFamily = "Helvetica" }: {
   pdf: PDFDocumentProxy;
   pageNumber: number;
+  textBoxes?: PlacedTextBox[];
+  activeTextBoxId?: string | null;
+  onSelectTextBox?: (box: PlacedTextBox) => void;
+  locked?: boolean;
   scale: number;
   thumbnail?: boolean;
   onPlaceText?: (point: { x: number; y: number }) => void;
@@ -190,7 +204,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
   }, [pdf, pageNumber, scale, thumbnail, availableWidth]);
 
   return <div ref={canvasWrapRef} className={thumbnail ? "pdf-thumb-canvas" : "pdf-page-canvas"} onPointerDown={(event) => {
-    if (thumbnail || !placedAt || !onPlaceText || !pageDimensions.width || !pageDimensions.height) return;
+    if (thumbnail || locked || !placedAt || !onPlaceText || !pageDimensions.width || !pageDimensions.height) return;
     const target = event.target;
     if (target instanceof Element && target.closest(".pdf-floating-textbox-bar, .pdf-floating-textbox-input, .pdf-floating-resize, button, input, select, label")) return;
     dragRef.current = { x: placedAt.x, y: placedAt.y, startX: event.clientX, startY: event.clientY, mode: "move" };
@@ -205,13 +219,14 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
     if (dragRef.current.mode === "move" && onPlaceText) onPlaceText({ x: Math.max(0, Math.min(pageDimensions.width - boxSize.width, dragRef.current.x + dx)), y: Math.max(0, Math.min(pageDimensions.height - boxSize.height, dragRef.current.y - dy)) });
     if (dragRef.current.mode === "resize" && onResizeText && placedAt) onResizeText({ width: Math.max(100, Math.min(pageDimensions.width - placedAt.x, dragRef.current.x + dx)), height: Math.max(40, Math.min(pageDimensions.height - placedAt.y, dragRef.current.y + dy)) });
   }} onPointerUp={() => { dragRef.current = null; }} onLostPointerCapture={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }} onClick={(event) => {
-    if (thumbnail || !onPlaceText || !pageDimensions.width || !pageDimensions.height || placedAt) return;
+    if (thumbnail || locked || !onPlaceText || !pageDimensions.width || !pageDimensions.height || placedAt) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const x = ((event.clientX - rect.left) / rect.width) * pageDimensions.width;
     const y = ((rect.bottom - event.clientY) / rect.height) * pageDimensions.height;
     onPlaceText({ x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) });
   }}>
     <canvas ref={canvasRef} />
+    {!thumbnail && textBoxes.filter((box) => box.pageNumber === pageNumber && !(isTextEditing && box.id === activeTextBoxId)).map((box) => <div key={box.id} className="pdf-placed-text pdf-saved-textbox" style={{ left: `${(box.x / pageDimensions.width) * 100}%`, bottom: `${(box.y / pageDimensions.height) * 100}%`, width: `${(box.width / pageDimensions.width) * 100}%`, height: `${(box.height / pageDimensions.height) * 100}%` }}><div className="pdf-floating-textbox-preview pdf-placed-text-content" onClick={(event) => { event.stopPropagation(); if (!locked) onSelectTextBox?.(box); }} title={locked ? "Exported text" : "Click to edit this text"} style={{ fontFamily: box.fontFamily.startsWith("free:") ? `"${FREE_FONT_OPTIONS.find((font) => font.id === box.fontFamily.slice(5))?.name || "Arial"}", Arial, sans-serif` : box.fontFamily === "TimesRoman" ? "Times New Roman, Times, serif" : box.fontFamily === "Courier" ? "Courier New, Courier, monospace" : "Arial, Helvetica, sans-serif", fontSize: `${box.fontSize * displayScale}px`, color: box.color, fontWeight: box.bold ? 700 : 400, fontStyle: box.italic ? "italic" : "normal", textDecoration: box.underline ? "underline" : "none", cursor: locked ? "default" : "text" }}>{box.text}</div></div>)}
     {!thumbnail && placedAt && pageDimensions.width > 0 && <div className={isTextEditing ? "pdf-floating-textbox" : "pdf-placed-text"} style={{ left: `${(placedAt.x / pageDimensions.width) * 100}%`, bottom: `${(placedAt.y / pageDimensions.height) * 100}%`, width: `${(boxSize.width / pageDimensions.width) * 100}%`, height: `${(boxSize.height / pageDimensions.height) * 100}%` }}>
       {isTextEditing && <div ref={toolbarRef} className="pdf-floating-textbox-bar" role="toolbar" aria-label="Text formatting" style={toolbarPosition ? { position: "fixed", left: `${toolbarPosition.left}px`, top: `${toolbarPosition.top}px`, right: "auto", bottom: "auto" } : undefined}>
         <button type="button" className={isBold ? "format-active" : ""} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onBoldChange?.(!isBold); }} aria-label="Bold" aria-pressed={isBold} title="Bold"><b aria-hidden="true">𝐁</b></button>
@@ -235,7 +250,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
   </div>;
 }
 
-export default function PdfViewer({ pdfData, onPageCount, onTextItems, onFontAnalysis, detectedFonts, fontFamily, onFontFamilyChange, pageNumber, scale, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize, placedTextSize, placedTextColor, isBold, isItalic, isUnderline, isTextEditing }: Props) {
+export default function PdfViewer({ textBoxes, activeTextBoxId, onSelectTextBox, locked, pdfData, onPageCount, onTextItems, onFontAnalysis, detectedFonts, fontFamily, onFontFamilyChange, pageNumber, scale, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize, placedTextSize, placedTextColor, isBold, isItalic, isUnderline, isTextEditing }: Props) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -333,7 +348,7 @@ export default function PdfViewer({ pdfData, onPageCount, onTextItems, onFontAna
   if (loading) return <div className="pdf-state">Loading PDF pages…</div>;
   if (error) return <div className="pdf-state pdf-state-error"><strong>Could not render this PDF</strong><span>{error}</span><small>Try another PDF or check that the file is not damaged or password-protected.</small></div>;
   if (!pdf) return null;
-  return <PdfCanvas pdf={pdf} pageNumber={pageNumber} scale={scale} onPlaceText={onPlaceText} onResizeText={onResizeText} onTextChange={onTextChange} onTextSizeChange={onTextSizeChange} onTextColorChange={onTextColorChange} fontFamily={fontFamily} onFontFamilyChange={onFontFamilyChange} detectedFonts={detectedFonts} onBoldChange={onBoldChange} onItalicChange={onItalicChange} onUnderlineChange={onUnderlineChange} onDoneEditing={onDoneEditing} onDeleteText={onDeleteText} onEditText={onEditText} placedText={placedText} placedAt={placedAt} boxSize={boxSize} placedTextSize={placedTextSize} placedTextColor={placedTextColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} />;
+  return <PdfCanvas pdf={pdf} textBoxes={textBoxes} activeTextBoxId={activeTextBoxId} onSelectTextBox={onSelectTextBox} locked={locked} pageNumber={pageNumber} scale={scale} onPlaceText={onPlaceText} onResizeText={onResizeText} onTextChange={onTextChange} onTextSizeChange={onTextSizeChange} onTextColorChange={onTextColorChange} fontFamily={fontFamily} onFontFamilyChange={onFontFamilyChange} detectedFonts={detectedFonts} onBoldChange={onBoldChange} onItalicChange={onItalicChange} onUnderlineChange={onUnderlineChange} onDoneEditing={onDoneEditing} onDeleteText={onDeleteText} onEditText={onEditText} placedText={placedText} placedAt={placedAt} boxSize={boxSize} placedTextSize={placedTextSize} placedTextColor={placedTextColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} />;
 }
 
 export function PdfThumbnail({ pdf, pageNumber, active, onClick }: {
