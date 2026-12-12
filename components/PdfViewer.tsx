@@ -249,7 +249,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
     onPlaceText({ x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) });
   }}>
     <canvas ref={canvasRef} />
-    {!thumbnail && pageDimensions.width > 0 && searchHighlights.filter(item => item.pageNumber === pageNumber).flatMap(item => (item.matchRanges || [{ start: 0, end: item.text.length }]).map((range, matchIndex) => <div key={`search-${item.id}-${matchIndex}`} className="pdf-search-highlight" style={{ left: `${(item.x + item.width * range.start / Math.max(1, item.text.length)) / pageDimensions.width * 100}%`, bottom: `${item.y / pageDimensions.height * 100}%`, width: `${Math.max(item.width * (range.end - range.start) / Math.max(1, item.text.length), 2) / pageDimensions.width * 100}%`, height: `${Math.max(item.height, 6) / pageDimensions.height * 100}%` }} />)))}
+    {!thumbnail && pageDimensions.width > 0 && searchHighlights.filter(item => item.pageNumber === pageNumber).flatMap(item => (item.matchRanges || [{ start: 0, end: item.text.length }]).map((range, matchIndex) => <div key={`search-${item.id}-${matchIndex}`} className="pdf-search-highlight" style={{ left: `${(item.x + item.width * range.start / Math.max(1, item.text.length)) / pageDimensions.width * 100}%`, bottom: `${item.y / pageDimensions.height * 100}%`, width: `${Math.max(item.width * (range.end - range.start) / Math.max(1, item.text.length), 2) / pageDimensions.width * 100}%`, height: `${Math.max(item.height, 6) / pageDimensions.height * 100}%` }} />))}
     {!thumbnail && pageDimensions.width > 0 && images.filter(image => image.pageNumber === pageNumber).map(image => {
       const active = image.id === activeImageId;
       const saveImageUndo = () => { onBeforeImageChange?.(); };
