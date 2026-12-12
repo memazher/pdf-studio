@@ -934,3 +934,26 @@
 .pdf-text-select-hitbox{appearance:none;-webkit-appearance:none;user-select:text!important;-webkit-user-select:text!important;-webkit-touch-callout:default!important;touch-action:pan-y!important;white-space:pre;overflow:visible;color:transparent;-webkit-text-fill-color:transparent;}
 .pdf-text-select-hitbox::selection{background:rgba(37,99,235,.42);color:transparent;-webkit-text-fill-color:transparent;}
 @media(hover:none) and (pointer:coarse){.pdf-text-select-hitbox{cursor:auto;-webkit-tap-highlight-color:transparent;}}
+
+
+/* Native text selection on iOS Safari: override the page's non-selectable canvas layer. */
+.pdf-page-canvas .pdf-text-select-hitbox {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  -webkit-touch-callout: default !important;
+  touch-action: auto !important;
+  cursor: text;
+  white-space: pre;
+  color: rgba(0, 0, 0, 0.015);
+  -webkit-text-fill-color: rgba(0, 0, 0, 0.015);
+}
+.pdf-page-canvas .pdf-text-select-hitbox::selection {
+  background: rgba(37, 99, 235, 0.38);
+  color: #111;
+  -webkit-text-fill-color: #111;
+}
+@media (hover: none) and (pointer: coarse) {
+  .pdf-page-canvas .pdf-text-select-hitbox {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
