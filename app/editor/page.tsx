@@ -162,36 +162,6 @@ export default function EditorPage() {
         </div>
         <aside className="properties-rail">
           <h3>Add text to page {pageNumber}</h3>
-          <p className="text-inspector-summary">Create a floating text box, type inside it, drag its top bar to move, and drag its corner to resize. Its background is transparent.</p>
-          <button className="export-button" onClick={createTextBox}>＋ Create floating text box</button>
-          <textarea id="new-pdf-text" className="text-inspector-search" rows={3} value={newText} onChange={(event) => setNewText(event.target.value)} placeholder="Or type/edit text here…" aria-label="Text inside floating box" />
-          <label className="editor-control-label">Font size (pt)<input type="number" min="6" max="96" value={fontSize} onChange={(event) => setFontSize(Math.min(96, Math.max(6, Number(event.target.value) || 6)))} /></label>
-          <label className="editor-control-label">Text colour<input type="color" value={textColor} onChange={(event) => setTextColor(event.target.value)} /></label>
-          <div className="text-format-controls"><button type="button" className={isBold ? "format-active" : ""} onClick={() => setIsBold((value) => !value)} aria-pressed={isBold}><b>B</b></button><button type="button" className={isItalic ? "format-active" : ""} onClick={() => setIsItalic((value) => !value)} aria-pressed={isItalic}><i>I</i></button><button type="button" className={isUnderline ? "format-active" : ""} onClick={() => setIsUnderline((value) => !value)} aria-pressed={isUnderline}><u>U</u></button><button type="button" onClick={() => setIsTextEditing(false)} disabled={!placedAt}>Done</button><button type="button" className="format-delete" onClick={deleteTextBox} disabled={!placedAt}>Delete text box</button></div>
-          <p className="text-inspector-summary">{placedAt ? `Floating box: ${boxSize.width.toFixed(0)} × ${boxSize.height.toFixed(0)} pt · X ${placedAt.x.toFixed(1)}, Y ${placedAt.y.toFixed(1)} pt` : "No text box yet — choose Add text above."}</p>
-          <button className="export-button" onClick={addTextAndExport} disabled={!newText.trim() || isExporting}>{isExporting ? "Exporting…" : "Add text & download PDF"}</button>
-          {notice && <p className="text-inspector-summary" role="status">{notice}</p>}
-          <div className="engine-note">Transparent floating text boxes are supported. Existing PDF text replacement is still in development.</div>
-          <h3>Text on this page</h3>
-          <p className="text-inspector-summary">{textItems.length} text segments found. Choose one to inspect its PDF position and font resource.</p>
-          <input className="text-inspector-search" value={textFilter} onChange={(event) => setTextFilter(event.target.value)} placeholder="Filter page text…" aria-label="Filter extracted text" />
-          {selectedText && (
-            <div className="selected-text-details">
-              <strong>Selected text segment</strong>
-              <p>{selectedText.text}</p>
-              <small>PDF position: X {selectedText.x}, Y {selectedText.y}</small>
-              <small>Size: {selectedText.width} × {selectedText.height} pt</small>
-              <small>Font resource: {selectedText.fontName}</small>
-            </div>
-          )}
-          <div className="text-inspector-list">
-            {filteredText.length ? filteredText.map((item) => (
-              <button key={item.id} className={`text-inspector-item ${selectedText?.id === item.id ? "active" : ""}`} onClick={() => setSelectedText(item)} title={item.text}>
-                {item.text}
-              </button>
-            )) : <span className="text-inspector-empty">{textItems.length ? "No matching text." : "No selectable text found on this page. It may be a scanned page or contain outlined text."}</span>}
-          </div>
-
         </aside>
       </section>
       <footer className="editor-status"><span>PDF Studio · Open-source engine</span><span>{pageCount ? `${pageCount} pages` : "Reading document"} · Browser workspace</span></footer>
