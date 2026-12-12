@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, Download, FileText, MousePointer2, ZoomIn, ZoomOut,
   Type, Image as ImageIcon, Search, PenLine, ChevronLeft, ChevronRight
 } from "lucide-react";
-import PdfViewer, { FREE_FONT_OPTIONS, type DetectedPdfFont, type ExtractedTextItem, type PlacedTextBox } from "@/components/PdfViewer";
+import PdfViewer, { FREE_FONT_OPTIONS, type DetectedPdfFont, type ExtractedTextItem, type PlacedTextBox, type PlacedImage } from "@/components/PdfViewer";
 import fontkit from "@pdf-lib/fontkit";
 import { loadCurrentPdf } from "@/lib/pdf-storage";
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
@@ -22,6 +22,9 @@ export default function EditorPage() {
   const [scale, setScale] = useState(1);
   const [newText, setNewText] = useState("");
   const [textBoxes, setTextBoxes] = useState<PlacedTextBox[]>([]);
+  const [images, setImages] = useState<PlacedImage[]>([]);
+  const [activeImageId, setActiveImageId] = useState<string | null>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const [activeTextBoxId, setActiveTextBoxId] = useState<string | null>(null);
   const [isExported, setIsExported] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -38,6 +41,18 @@ export default function EditorPage() {
   const [detectedFonts, setDetectedFonts] = useState<DetectedPdfFont[]>([]);
   const handlePlaceText = useCallback((point: { x: number; y: number }) => { if (!isExported) setPlacedAt(point); }, [isExported]);
   const handleResizeText = useCallback((size: { width: number; height: number }) => { if (!isExported) setBoxSize(size); }, [isExported]);
+  const addImageFile = useCallback(async (file: File) => {
+    if (isExported || !file.type.startsWith("image/")) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) { setNotice("Please choose a PNG, JPG or WebP image."); return; }
+    const dataUrl = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error("Could not read this image.")); reader.readAsDataURL(file); });
+    const probe = new Image(); probe.src = dataUrl; await probe.decode();
+    const ratio = Math.min(1, 220 / probe.naturalWidth);
+    const id = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `image-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    setImages(current => [...current, { id, pageNumber, dataUrl, mimeType: file.type, x: 72, y: 500, width: probe.naturalWidth * ratio, height: probe.naturalHeight * ratio, cropX: 0, cropY: 0, cropWidth: 1, cropHeight: 1, filter: "none" }]);
+    setActiveImageId(id); setPlacedAt(null); setActiveTextBoxId(null); setIsTextEditing(false);
+  }, [isExported, pageNumber]);
+  const updateImage = useCallback((id: string, patch: Partial<PlacedImage>) => { if (!isExported) setImages(current => current.map(item => item.id === id ? { ...item, ...patch } : item)); }, [isExported]);
+  const deleteImage = useCallback(() => { if (!isExported && activeImageId) setImages(current => current.filter(item => item.id !== activeImageId)); setActiveImageId(null); }, [isExported, activeImageId]);
   const finishTextEditing = useCallback(() => {
     if (placedAt && activeTextBoxId) {
       const saved: PlacedTextBox = { id: activeTextBoxId, pageNumber, text: newText, x: placedAt.x, y: placedAt.y, width: boxSize.width, height: boxSize.height, fontSize, color: textColor, bold: isBold, italic: isItalic, underline: isUnderline, fontFamily };
@@ -105,6 +120,19 @@ export default function EditorPage() {
       const boxesToExport = [...textBoxes.filter((box) => box.id !== activeTextBoxId)];
       if (placedAt && activeTextBoxId) boxesToExport.push({ id: activeTextBoxId, pageNumber, text: newText, x: placedAt.x, y: placedAt.y, width: boxSize.width, height: boxSize.height, fontSize, color: textColor, bold: isBold, italic: isItalic, underline: isUnderline, fontFamily });
       const fontCache = new Map<string, PDFFont>();
+      for (const item of images) {
+        const page = pdfDoc.getPage(item.pageNumber - 1);
+        const source = new Image(); source.src = item.dataUrl; await source.decode();
+        const sx = Math.round(source.naturalWidth * item.cropX), sy = Math.round(source.naturalHeight * item.cropY);
+        const sw = Math.max(1, Math.round(source.naturalWidth * item.cropWidth)), sh = Math.max(1, Math.round(source.naturalHeight * item.cropHeight));
+        const canvas = document.createElement("canvas"); canvas.width = sw; canvas.height = sh;
+        const context = canvas.getContext("2d"); if (!context) throw new Error("Image processing is not supported in this browser.");
+        const filters: Record<PlacedImage["filter"], string> = { none: "none", grayscale: "grayscale(1)", bw: "grayscale(1) contrast(2)", sepia: "sepia(1)", vivid: "saturate(1.8)" };
+        context.filter = filters[item.filter]; context.drawImage(source, sx, sy, sw, sh, 0, 0, sw, sh);
+        const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("Could not process image.")), "image/png"));
+        const embedded = await pdfDoc.embedPng(new Uint8Array(await blob.arrayBuffer()));
+        page.drawImage(embedded, { x: item.x, y: item.y, width: item.width, height: item.height });
+      }
       for (const box of boxesToExport) {
         if (!box.text.trim()) continue;
         const page = pdfDoc.getPage(box.pageNumber - 1);
@@ -157,11 +185,12 @@ export default function EditorPage() {
       anchor.remove();
       URL.revokeObjectURL(downloadUrl);
       setTextBoxes(boxesToExport);
+      setActiveImageId(null);
       setIsExported(true);
       setPlacedAt(null);
       setIsTextEditing(false);
       setActiveTextBoxId(null);
-      setNotice("Your PDF has been downloaded. Text editing is now locked.");
+      setNotice("Your PDF has been downloaded. Editing is now locked.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not export this PDF.");
     } finally {
@@ -187,7 +216,8 @@ export default function EditorPage() {
       <div className="editor-toolbar">
         <button className="tool-active"><MousePointer2 size={16} /> Select</button>
         <button className="tool-active" onClick={createTextBox} disabled={isExported} title="Create a floating text box"><Type size={16} /> Add text</button>
-        <button disabled title="Coming in the editing milestone"><ImageIcon size={16} /> Image</button>
+        <button onClick={() => imageInputRef.current?.click()} disabled={isExported} title="Add an image"><ImageIcon size={16} /> Image</button>
+        <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={event => { const file = event.target.files?.[0]; if (file) void addImageFile(file); event.currentTarget.value = ""; }} />
         <button disabled title="Coming in the editing milestone"><Search size={16} /> Find</button>
         <button disabled title="Coming in the editing milestone"><PenLine size={16} /> Annotate</button>
         <span className="toolbar-spacer" />
@@ -207,7 +237,7 @@ export default function EditorPage() {
             <span>Page <strong>{pageNumber}</strong> of {pageCount || "…"}</span>
             <button className="icon-button" onClick={() => { if (placedAt) finishTextEditing(); setPageNumber((p) => Math.min(pageCount, p + 1)); }} disabled={!pageCount || pageNumber >= pageCount} aria-label="Next page"><ChevronRight size={17} /></button>
           </div>
-          <div className="font-analysis-panel"><div><strong>Fonts found in this PDF</strong><span>{detectedFonts.length ? `${detectedFonts.length} font families · whole document` : "Scanning document fonts…"}</span></div>{detectedFonts.length ? <div className="font-analysis-list">{detectedFonts.map((font) => <span key={font.name} title={`Used ${font.count} times on pages ${font.pages.join(", ")}`}>{font.name} <small>×{font.count}</small></span>)}</div> : null}<small>Detected fonts are for reference. Floating text uses the selectable embedded-safe font families below.</small></div><div className="pdf-canvas-stage"><PdfViewer pdfData={pdfBytes} textBoxes={textBoxes} activeTextBoxId={activeTextBoxId} onSelectTextBox={selectTextBox} locked={isExported} onPageCount={handlePageCount} onTextItems={handleTextItems} onFontAnalysis={handleFontAnalysis} detectedFonts={detectedFonts} pageNumber={pageNumber} scale={scale} onPlaceText={handlePlaceText} onResizeText={handleResizeText} onTextChange={setNewText} onTextSizeChange={setFontSize} onTextColorChange={setTextColor} fontFamily={fontFamily} onFontFamilyChange={setFontFamily} onBoldChange={setIsBold} onItalicChange={setIsItalic} onUnderlineChange={setIsUnderline} onDoneEditing={finishTextEditing} onDeleteText={deleteTextBox} onEditText={() => setIsTextEditing(true)} placedText={newText} placedAt={placedAt} boxSize={boxSize} placedTextSize={fontSize} placedTextColor={textColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} /></div>
+          <div className="font-analysis-panel"><div><strong>Fonts found in this PDF</strong><span>{detectedFonts.length ? `${detectedFonts.length} font families · whole document` : "Scanning document fonts…"}</span></div>{detectedFonts.length ? <div className="font-analysis-list">{detectedFonts.map((font) => <span key={font.name} title={`Used ${font.count} times on pages ${font.pages.join(", ")}`}>{font.name} <small>×{font.count}</small></span>)}</div> : null}<small>Detected fonts are for reference. Floating text uses the selectable embedded-safe font families below.</small></div><div className="pdf-canvas-stage"><PdfViewer pdfData={pdfBytes} images={images} activeImageId={activeImageId} onSelectImage={setActiveImageId} onUpdateImage={updateImage} onDoneImage={() => setActiveImageId(null)} onDeleteImage={deleteImage} textBoxes={textBoxes} activeTextBoxId={activeTextBoxId} onSelectTextBox={selectTextBox} locked={isExported} onPageCount={handlePageCount} onTextItems={handleTextItems} onFontAnalysis={handleFontAnalysis} detectedFonts={detectedFonts} pageNumber={pageNumber} scale={scale} onPlaceText={handlePlaceText} onResizeText={handleResizeText} onTextChange={setNewText} onTextSizeChange={setFontSize} onTextColorChange={setTextColor} fontFamily={fontFamily} onFontFamilyChange={setFontFamily} onBoldChange={setIsBold} onItalicChange={setIsItalic} onUnderlineChange={setIsUnderline} onDoneEditing={finishTextEditing} onDeleteText={deleteTextBox} onEditText={() => setIsTextEditing(true)} placedText={newText} placedAt={placedAt} boxSize={boxSize} placedTextSize={fontSize} placedTextColor={textColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} /></div>
         </div>
         
       </section>
