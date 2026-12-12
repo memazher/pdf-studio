@@ -46,7 +46,7 @@ type Props = {
   isTextEditing: boolean;
 };
 
-function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, fontFamily, onFontFamilyChange, onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize = { width: 220, height: 64 }, placedTextSize = 16, placedTextColor = "#222222", isBold = false, isItalic = false, isUnderline = false, isTextEditing = true, fontFamily = "Helvetica" }: {
+function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onFontFamilyChange, onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize = { width: 220, height: 64 }, placedTextSize = 16, placedTextColor = "#222222", isBold = false, isItalic = false, isUnderline = false, isTextEditing = true, fontFamily = "Helvetica" }: {
   pdf: PDFDocumentProxy;
   pageNumber: number;
   scale: number;
@@ -56,7 +56,6 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
   onTextChange?: (value: string) => void;
   onTextSizeChange?: (value: number) => void;
   onTextColorChange?: (value: string) => void;
-  fontFamily?: string;
   fontFamily?: string;
   onFontFamilyChange?: (value: string) => void;
   onBoldChange?: (value: boolean) => void;
@@ -220,6 +219,37 @@ export default function PdfViewer({ pdfData, onPageCount, onTextItems, onFontAna
     void load();
     return () => { cancelled = true; if (loadingTask) void loadingTask.destroy(); };
   }, [pdfData, onPageCount, onTextItems, onFontAnalysis]);
+
+
+  useEffect(() => {
+    let cancelled = false;
+    async function scanDocumentFonts() {
+      if (!pdf) return;
+      const fonts = new Map<string, { count: number; pages: Set<number> }>();
+      try {
+        for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
+          if (cancelled) return;
+          const page = await pdf.getPage(pageNo);
+          const content = await page.getTextContent();
+          const styles = content.styles as Record<string, { fontFamily?: string }>;
+          for (const item of content.items) {
+            if (!("str" in item) || !item.str.trim()) continue;
+            const rawName = styles[item.fontName]?.fontFamily?.trim() || item.fontName;
+            const name = rawName.replace(/^[A-Z]{6}\+/, "").replace(/[-_]/g, " ").trim() || "Unknown PDF font";
+            const entry = fonts.get(name) || { count: 0, pages: new Set<number>() };
+            entry.count += 1;
+            entry.pages.add(pageNo);
+            fonts.set(name, entry);
+          }
+        }
+        if (!cancelled) onFontAnalysis(Array.from(fonts, ([name, value]) => ({ name, count: value.count, pages: Array.from(value.pages).sort((a, b) => a - b) })).sort((a, b) => b.count - a.count));
+      } catch {
+        if (!cancelled) onFontAnalysis([]);
+      }
+    }
+    void scanDocumentFonts();
+    return () => { cancelled = true; };
+  }, [pdf, onFontAnalysis]);
 
   useEffect(() => {
     let cancelled = false;
