@@ -55,6 +55,8 @@ type Props = {
   onUpdateImage: (id: string, patch: Partial<PlacedImage>) => void;
   onDoneImage: () => void;
   onDeleteImage: () => void;
+  onRegisterImageUndo: (action: (() => void) | null) => void;
+  onImageUndoAvailabilityChange: (canUndo: boolean) => void;
   onPageCount: (count: number) => void;
   onTextItems: (items: ExtractedTextItem[]) => void;
   onFontAnalysis: (fonts: DetectedPdfFont[]) => void;
@@ -141,9 +143,18 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, images = [], act
   const dragRef = useRef<{ x: number; y: number; startX: number; startY: number; mode: "move" | "resize" } | null>(null);
   const imageDragRef = useRef<{ id: string; x: number; y: number; startX: number; startY: number } | null>(null);
   const imageGestureRef = useRef<{ id: string; mode: "crop" | "resize"; edge?: "left" | "right" | "top" | "bottom"; corner?: "tl" | "tr" | "bl" | "br"; startX: number; startY: number; cropX: number; cropY: number; cropWidth: number; cropHeight: number; x: number; y: number; width: number; height: number } | null>(null);
-  const imageHistoryRef = useRef<Map<string, PlacedImage[]>>(new Map());
-  const [, setImageHistoryVersion] = useState(0);
+  const imageHistoryRef = useRef<Array<{ id: string; image: PlacedImage }>>([]);
   const [cropMode, setCropMode] = useState(false);
+  const undoLatestImageEdit = () => {
+    const previous = imageHistoryRef.current.pop();
+    if (!previous) return;
+    onUpdateImage?.(previous.id, previous.image);
+    onImageUndoAvailabilityChange?.(imageHistoryRef.current.length > 0);
+  };
+  useEffect(() => {
+    onRegisterImageUndo?.(undoLatestImageEdit);
+    return () => onRegisterImageUndo?.(null);
+  }, [onRegisterImageUndo, onUpdateImage, onImageUndoAvailabilityChange]);
 
   useEffect(() => {
     if (!fontFamily.startsWith("free:")) return;
@@ -247,9 +258,8 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, images = [], act
     <canvas ref={canvasRef} />
     {!thumbnail && pageDimensions.width > 0 && images.filter(image => image.pageNumber === pageNumber).map(image => {
       const active = image.id === activeImageId;
-      const saveImageUndo = () => { const history = imageHistoryRef.current.get(image.id) || []; history.push({ ...image }); if (history.length > 100) history.shift(); imageHistoryRef.current.set(image.id, history); setImageHistoryVersion(version => version + 1); };
+      const saveImageUndo = () => { imageHistoryRef.current.push({ id: image.id, image: { ...image } }); if (imageHistoryRef.current.length > 100) imageHistoryRef.current.shift(); onImageUndoAvailabilityChange?.(true); };
       const updateImageWithUndo = (patch: Partial<PlacedImage>) => { saveImageUndo(); onUpdateImage?.(image.id, patch); };
-      const undoImage = () => { const history = imageHistoryRef.current.get(image.id) || []; const previous = history.pop(); if (previous) { imageHistoryRef.current.set(image.id, history); setImageHistoryVersion(version => version + 1); onUpdateImage?.(image.id, previous); } };
       const filterCss = ({ none: "none", grayscale: "grayscale(1)", bw: "grayscale(1) contrast(2)", sepia: "sepia(1)", vivid: "saturate(1.8)" } as const)[image.filter];
       return <div key={image.id} className={`pdf-image-object ${active ? "active" : ""} ${active && cropMode ? "crop-active" : ""}`} style={{ left: `${image.x / pageDimensions.width * 100}%`, bottom: `${image.y / pageDimensions.height * 100}%`, width: `${image.width / pageDimensions.width * 100}%`, height: `${image.height / pageDimensions.height * 100}%` }} onPointerDown={event => { if (locked) return; event.stopPropagation(); onSelectImage?.(image.id); if ((event.target as Element).closest(".pdf-image-toolbar, .pdf-image-handle")) return; saveImageUndo(); imageDragRef.current = { id: image.id, x: image.x, y: image.y, startX: event.clientX, startY: event.clientY }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={event => {
         const gesture = imageGestureRef.current;
@@ -300,7 +310,6 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, images = [], act
         {active && !locked && <div className="pdf-image-toolbar" onPointerDown={event => event.stopPropagation()}>
           <button title="Decrease image size by 5%" aria-label="Decrease image size" onClick={() => { const centerX = image.x + image.width / 2; const centerY = image.y + image.height / 2; const factor = Math.max(40 / image.width, 40 / image.height, 0.95); const width = image.width * factor; const height = image.height * factor; updateImageWithUndo({ width, height, x: Math.max(0, centerX - width / 2), y: Math.max(0, centerY - height / 2) }); }}>−</button>
           <button title="Increase image size by 5%" aria-label="Increase image size" onClick={() => { const centerX = image.x + image.width / 2; const centerY = image.y + image.height / 2; const maxFactor = Math.min((2 * Math.min(centerX, pageDimensions.width - centerX)) / image.width, (2 * Math.min(centerY, pageDimensions.height - centerY)) / image.height); const factor = Math.min(1.05, maxFactor); if (factor > 1) { const width = image.width * factor; const height = image.height * factor; updateImageWithUndo({ width, height, x: centerX - width / 2, y: centerY - height / 2 }); } }}>＋</button>
-          <button title="Undo last image edit" aria-label="Undo image edit" disabled={!imageHistoryRef.current.get(image.id)?.length} onClick={undoImage}>⟲</button>
           <button title="Rotate left 90°" aria-label="Rotate image left" onClick={async () => {
             const source = new Image(); source.src = image.dataUrl; await source.decode();
             const sx = Math.round(source.naturalWidth * image.cropX), sy = Math.round(source.naturalHeight * image.cropY);
@@ -355,7 +364,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, images = [], act
   </div>;
 }
 
-export default function PdfViewer({ images, activeImageId, onSelectImage, onUpdateImage, onDoneImage, onDeleteImage, textBoxes, activeTextBoxId, onSelectTextBox, locked, pdfData, onPageCount, onTextItems, onFontAnalysis, detectedFonts, fontFamily, onFontFamilyChange, pageNumber, scale, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize, placedTextSize, placedTextColor, isBold, isItalic, isUnderline, isTextEditing }: Props) {
+export default function PdfViewer({ images, activeImageId, onSelectImage, onUpdateImage, onDoneImage, onDeleteImage, onRegisterImageUndo, onImageUndoAvailabilityChange, textBoxes, activeTextBoxId, onSelectTextBox, locked, pdfData, onPageCount, onTextItems, onFontAnalysis, detectedFonts, fontFamily, onFontFamilyChange, pageNumber, scale, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize, placedTextSize, placedTextColor, isBold, isItalic, isUnderline, isTextEditing }: Props) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -453,7 +462,7 @@ export default function PdfViewer({ images, activeImageId, onSelectImage, onUpda
   if (loading) return <div className="pdf-state">Loading PDF pages…</div>;
   if (error) return <div className="pdf-state pdf-state-error"><strong>Could not render this PDF</strong><span>{error}</span><small>Try another PDF or check that the file is not damaged or password-protected.</small></div>;
   if (!pdf) return null;
-  return <PdfCanvas pdf={pdf} images={images} activeImageId={activeImageId} onSelectImage={onSelectImage} onUpdateImage={onUpdateImage} onDoneImage={onDoneImage} onDeleteImage={onDeleteImage} textBoxes={textBoxes} activeTextBoxId={activeTextBoxId} onSelectTextBox={onSelectTextBox} locked={locked} pageNumber={pageNumber} scale={scale} onPlaceText={onPlaceText} onResizeText={onResizeText} onTextChange={onTextChange} onTextSizeChange={onTextSizeChange} onTextColorChange={onTextColorChange} fontFamily={fontFamily} onFontFamilyChange={onFontFamilyChange} detectedFonts={detectedFonts} onBoldChange={onBoldChange} onItalicChange={onItalicChange} onUnderlineChange={onUnderlineChange} onDoneEditing={onDoneEditing} onDeleteText={onDeleteText} onEditText={onEditText} placedText={placedText} placedAt={placedAt} boxSize={boxSize} placedTextSize={placedTextSize} placedTextColor={placedTextColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} />;
+  return <PdfCanvas pdf={pdf} onRegisterImageUndo={onRegisterImageUndo} onImageUndoAvailabilityChange={onImageUndoAvailabilityChange} images={images} activeImageId={activeImageId} onSelectImage={onSelectImage} onUpdateImage={onUpdateImage} onDoneImage={onDoneImage} onDeleteImage={onDeleteImage} textBoxes={textBoxes} activeTextBoxId={activeTextBoxId} onSelectTextBox={onSelectTextBox} locked={locked} pageNumber={pageNumber} scale={scale} onPlaceText={onPlaceText} onResizeText={onResizeText} onTextChange={onTextChange} onTextSizeChange={onTextSizeChange} onTextColorChange={onTextColorChange} fontFamily={fontFamily} onFontFamilyChange={onFontFamilyChange} detectedFonts={detectedFonts} onBoldChange={onBoldChange} onItalicChange={onItalicChange} onUnderlineChange={onUnderlineChange} onDoneEditing={onDoneEditing} onDeleteText={onDeleteText} onEditText={onEditText} placedText={placedText} placedAt={placedAt} boxSize={boxSize} placedTextSize={placedTextSize} placedTextColor={placedTextColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} />;
 }
 
 export function PdfThumbnail({ pdf, pageNumber, active, onClick }: {
