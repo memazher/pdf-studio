@@ -29,9 +29,14 @@ export default function EditorPage() {
   const [boxSize, setBoxSize] = useState({ width: 220, height: 64 });
   const [fontSize, setFontSize] = useState(16);
   const [textColor, setTextColor] = useState("#222222");
+  const [isTextEditing, setIsTextEditing] = useState(true);
+  const [isBold, setIsBold] = useState(false);
+  const [isItalic, setIsItalic] = useState(false);
+  const [isUnderline, setIsUnderline] = useState(false);
   const handlePlaceText = useCallback((point: { x: number; y: number }) => setPlacedAt(point), []);
   const handleResizeText = useCallback((size: { width: number; height: number }) => setBoxSize(size), []);
-  const createTextBox = useCallback(() => { setPlacedAt({ x: 72, y: 640 }); setNewText((current) => current || "Type here"); }, []);
+  const createTextBox = useCallback(() => { setPlacedAt({ x: 72, y: 640 }); setNewText((current) => current || ""); setIsTextEditing(true); }, []);
+  const deleteTextBox = useCallback(() => { setPlacedAt(null); setNewText(""); setIsTextEditing(false); }, []);
   const handlePageCount = useCallback((count: number) => setPageCount(count), []);
   const handleTextItems = useCallback((items: ExtractedTextItem[]) => {
     setTextItems(items);
@@ -74,12 +79,20 @@ export default function EditorPage() {
     try {
       const pdfDoc = await PDFDocument.load(new Uint8Array(pdfBytes));
       const page = pdfDoc.getPage(pageNumber - 1);
-      const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+      const fontName = isBold && isItalic ? StandardFonts.HelveticaBoldOblique : isBold ? StandardFonts.HelveticaBold : isItalic ? StandardFonts.HelveticaOblique : StandardFonts.Helvetica;
+      const font = await pdfDoc.embedFont(fontName);
       const hex = textColor.replace("#", "");
       const red = parseInt(hex.slice(0, 2), 16) / 255;
       const green = parseInt(hex.slice(2, 4), 16) / 255;
       const blue = parseInt(hex.slice(4, 6), 16) / 255;
-      page.drawText(newText.trim(), { x: placedAt.x, y: placedAt.y + boxSize.height - fontSize, size: fontSize, font, color: rgb(red, green, blue), maxWidth: boxSize.width, lineHeight: fontSize * 1.2 });
+      const textToDraw = newText.trim();
+      const textY = placedAt.y + boxSize.height - fontSize;
+      const pdfColor = rgb(red, green, blue);
+      page.drawText(textToDraw, { x: placedAt.x, y: textY, size: fontSize, font, color: pdfColor, maxWidth: boxSize.width, lineHeight: fontSize * 1.2 });
+      if (isUnderline && !textToDraw.includes("\\n")) {
+        const underlineWidth = Math.min(font.widthOfTextAtSize(textToDraw, fontSize), boxSize.width);
+        page.drawLine({ start: { x: placedAt.x, y: textY - 2 }, end: { x: placedAt.x + underlineWidth, y: textY - 2 }, thickness: Math.max(0.6, fontSize / 16), color: pdfColor });
+      }
       const output = await pdfDoc.save();
       const outputBytes = new Uint8Array(output.length);
       outputBytes.set(output);
@@ -145,7 +158,7 @@ export default function EditorPage() {
             <span>Page <strong>{pageNumber}</strong> of {pageCount || "…"}</span>
             <button className="icon-button" onClick={() => setPageNumber((p) => Math.min(pageCount, p + 1))} disabled={!pageCount || pageNumber >= pageCount} aria-label="Next page"><ChevronRight size={17} /></button>
           </div>
-          <div className="pdf-canvas-stage"><PdfViewer pdfData={pdfBytes} onPageCount={handlePageCount} onTextItems={handleTextItems} pageNumber={pageNumber} scale={scale} onPlaceText={handlePlaceText} onResizeText={handleResizeText} onTextChange={setNewText} onTextSizeChange={setFontSize} onTextColorChange={setTextColor} placedText={newText} placedAt={placedAt} boxSize={boxSize} placedTextSize={fontSize} placedTextColor={textColor} /></div>
+          <div className="pdf-canvas-stage"><PdfViewer pdfData={pdfBytes} onPageCount={handlePageCount} onTextItems={handleTextItems} pageNumber={pageNumber} scale={scale} onPlaceText={handlePlaceText} onResizeText={handleResizeText} onTextChange={setNewText} onTextSizeChange={setFontSize} onTextColorChange={setTextColor} onBoldChange={setIsBold} onItalicChange={setIsItalic} onUnderlineChange={setIsUnderline} onDoneEditing={() => setIsTextEditing(false)} onDeleteText={deleteTextBox} onEditText={() => setIsTextEditing(true)} placedText={newText} placedAt={placedAt} boxSize={boxSize} placedTextSize={fontSize} placedTextColor={textColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} /></div>
         </div>
         <aside className="properties-rail">
           <h3>Add text to page {pageNumber}</h3>
@@ -154,6 +167,7 @@ export default function EditorPage() {
           <textarea id="new-pdf-text" className="text-inspector-search" rows={3} value={newText} onChange={(event) => setNewText(event.target.value)} placeholder="Or type/edit text here…" aria-label="Text inside floating box" />
           <label className="editor-control-label">Font size (pt)<input type="number" min="6" max="96" value={fontSize} onChange={(event) => setFontSize(Math.min(96, Math.max(6, Number(event.target.value) || 6)))} /></label>
           <label className="editor-control-label">Text colour<input type="color" value={textColor} onChange={(event) => setTextColor(event.target.value)} /></label>
+          <div className="text-format-controls"><button type="button" className={isBold ? "format-active" : ""} onClick={() => setIsBold((value) => !value)} aria-pressed={isBold}><b>B</b></button><button type="button" className={isItalic ? "format-active" : ""} onClick={() => setIsItalic((value) => !value)} aria-pressed={isItalic}><i>I</i></button><button type="button" className={isUnderline ? "format-active" : ""} onClick={() => setIsUnderline((value) => !value)} aria-pressed={isUnderline}><u>U</u></button><button type="button" onClick={() => setIsTextEditing(false)} disabled={!placedAt}>Done</button><button type="button" className="format-delete" onClick={deleteTextBox} disabled={!placedAt}>Delete text box</button></div>
           <p className="text-inspector-summary">{placedAt ? `Floating box: ${boxSize.width.toFixed(0)} × ${boxSize.height.toFixed(0)} pt · X ${placedAt.x.toFixed(1)}, Y ${placedAt.y.toFixed(1)} pt` : "No text box yet — choose Add text above."}</p>
           <button className="export-button" onClick={addTextAndExport} disabled={!newText.trim() || isExporting}>{isExporting ? "Exporting…" : "Add text & download PDF"}</button>
           {notice && <p className="text-inspector-summary" role="status">{notice}</p>}
