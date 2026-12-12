@@ -357,7 +357,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
   </div>;
 }
 
-export default function PdfViewer({ images, activeImageId, onSelectImage, onUpdateImage, onDoneImage, onDeleteImage, onBeforeImageChange, textBoxes, activeTextBoxId, onSelectTextBox, locked, pdfData, onPageCount, onTextItems, onFontAnalysis, detectedFonts, fontFamily, onFontFamilyChange, pageNumber, scale, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize, placedTextSize, placedTextColor, isBold, isItalic, isUnderline, isTextEditing }: Props) {
+export default function PdfViewer({ images, activeImageId, onSelectImage, onUpdateImage, onDoneImage, onDeleteImage, onBeforeImageChange, textBoxes, activeTextBoxId, onSelectTextBox, locked, pdfData, onPageCount, onTextItems, searchHighlights, onFontAnalysis, detectedFonts, fontFamily, onFontFamilyChange, pageNumber, scale, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize, placedTextSize, placedTextColor, isBold, isItalic, isUnderline, isTextEditing }: Props) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
