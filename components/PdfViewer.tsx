@@ -75,6 +75,8 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
   const [error, setError] = useState("");
   const [pageDimensions, setPageDimensions] = useState({ width: 0, height: 0 });
   const [displayScale, setDisplayScale] = useState(1);
+  const renderedTextSize = placedTextSize * displayScale;
+  const mobileTextScale = Math.max(0.25, renderedTextSize / 16);
   const dragRef = useRef<{ x: number; y: number; startX: number; startY: number; mode: "move" | "resize" } | null>(null);
 
   useEffect(() => {
@@ -172,7 +174,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
         <button type="button" className="format-done" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onDoneEditing?.(); }} aria-label="Done" title="Done">✓</button>
         <button type="button" className="format-delete" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onDeleteText?.(); }} aria-label="Delete text" title="Delete">⌫</button>
       </div>}
-      {isTextEditing ? <textarea className="pdf-floating-textbox-input" value={placedText || ""} onChange={(event) => onTextChange?.(event.target.value)} placeholder="Type here…" style={{ fontSize: `${window.innerWidth <= 700 ? Math.max(16, placedTextSize * displayScale) : placedTextSize * displayScale}px`, color: placedTextColor, WebkitTextFillColor: placedTextColor, fontWeight: isBold ? 700 : 400, fontStyle: isItalic ? "italic" : "normal", textDecoration: isUnderline ? "underline" : "none" }} aria-label="Text box content" /> : <div className="pdf-floating-textbox-preview pdf-placed-text-content" onClick={(event) => { event.stopPropagation(); onEditText?.(); }} title="Click to edit this text" style={{ fontSize: `${placedTextSize * displayScale}px`, color: placedTextColor, fontWeight: isBold ? 700 : 400, fontStyle: isItalic ? "italic" : "normal", textDecoration: isUnderline ? "underline" : "none" }}>{placedText}</div>}
+      {isTextEditing ? <textarea className="pdf-floating-textbox-input" value={placedText || ""} onChange={(event) => onTextChange?.(event.target.value)} placeholder="Type here…" style={{ fontSize: `${window.innerWidth <= 700 ? 16 : renderedTextSize}px`, width: window.innerWidth <= 700 ? `${100 / mobileTextScale}%` : "100%", height: window.innerWidth <= 700 ? `${100 / mobileTextScale}%` : "100%", transform: window.innerWidth <= 700 ? `scale(${mobileTextScale})` : "none", transformOrigin: "top left", color: placedTextColor, WebkitTextFillColor: placedTextColor, fontWeight: isBold ? 700 : 400, fontStyle: isItalic ? "italic" : "normal", textDecoration: isUnderline ? "underline" : "none" }} aria-label="Text box content" /> : <div className="pdf-floating-textbox-preview pdf-placed-text-content" onClick={(event) => { event.stopPropagation(); onEditText?.(); }} title="Click to edit this text" style={{ fontSize: `${placedTextSize * displayScale}px`, color: placedTextColor, fontWeight: isBold ? 700 : 400, fontStyle: isItalic ? "italic" : "normal", textDecoration: isUnderline ? "underline" : "none" }}>{placedText}</div>}
       {isTextEditing && <div className="pdf-floating-resize" onPointerDown={(event) => { event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId); dragRef.current = { x: boxSize.width, y: boxSize.height, startX: event.clientX, startY: event.clientY, mode: "resize" }; }} />}
     </div>}
     {error && <span className="pdf-render-error">{error}</span>}
