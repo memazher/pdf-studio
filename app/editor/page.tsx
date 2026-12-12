@@ -7,6 +7,7 @@ import {
   PanelLeft, Type, Image as ImageIcon, Search, PenLine, ChevronLeft, ChevronRight
 } from "lucide-react";
 import PdfViewer, { type ExtractedTextItem } from "@/components/PdfViewer";
+import { loadCurrentPdf } from "@/lib/pdf-storage";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import "./editor.css";
 
@@ -42,12 +43,30 @@ export default function EditorPage() {
   }, [pageNumber]);
 
   useEffect(() => {
-    const name = sessionStorage.getItem("pdf-studio-current-name");
-    const url = sessionStorage.getItem("pdf-studio-current-file");
-    if (!name || !url) { router.replace("/"); return; }
-    setFileName(name);
-    setFileUrl(url);
-    setReady(true);
+    let cancelled = false;
+    let createdUrl = "";
+    async function restorePdf() {
+      try {
+        const saved = await loadCurrentPdf();
+        if (cancelled) return;
+        if (!saved) { router.replace("/"); return; }
+        createdUrl = URL.createObjectURL(saved.file);
+        setFileName(saved.name);
+        setFileUrl(createdUrl);
+        setReady(true);
+      } catch (restoreError) {
+        if (!cancelled) {
+          setNotice(restoreError instanceof Error ? restoreError.message : "Could not restore the PDF. Please select it again.");
+          setReady(true);
+        }
+      }
+    }
+    void restorePdf();
+    return () => {
+      cancelled = true;
+      // Keep the object URL alive while this editor page is open; PDF.js and export both use it.
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
   }, [router]);
 
   async function addTextAndExport() {
@@ -91,6 +110,7 @@ export default function EditorPage() {
   }
 
   if (!ready) return <main className="editor-loading">Opening your document…</main>;
+  if (!fileUrl) return <main className="editor-loading">{notice || "No PDF is available. Please choose the file again."}<button className="export-button" onClick={() => router.push("/")}>Choose a PDF</button></main>;
 
   const filteredText = textItems.filter((item) => item.text.toLowerCase().includes(textFilter.toLowerCase()));
 
