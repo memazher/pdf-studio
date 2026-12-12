@@ -39,6 +39,7 @@ export type PlacedTextBox = {
 
 export type ExtractedTextItem = {
   id: string;
+  pageNumber: number;
   text: string;
   x: number;
   y: number;
@@ -58,6 +59,7 @@ type Props = {
   onBeforeImageChange: () => void;
   onPageCount: (count: number) => void;
   onTextItems: (items: ExtractedTextItem[]) => void;
+  searchHighlights: ExtractedTextItem[];
   onFontAnalysis: (fonts: DetectedPdfFont[]) => void;
   detectedFonts: DetectedPdfFont[];
   fontFamily: string;
@@ -90,7 +92,7 @@ type Props = {
   locked: boolean;
 };
 
-function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, images = [], activeImageId = null, onSelectImage, onUpdateImage, onDoneImage, onDeleteImage, onBeforeImageChange, textBoxes = [], activeTextBoxId = null, onSelectTextBox, locked = false, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onFontFamilyChange, detectedFonts = [], onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize = { width: 220, height: 64 }, placedTextSize = 16, placedTextColor = "#222222", isBold = false, isItalic = false, isUnderline = false, isTextEditing = true, fontFamily = "Helvetica" }: {
+function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights = [], images = [], activeImageId = null, onSelectImage, onUpdateImage, onDoneImage, onDeleteImage, onBeforeImageChange, textBoxes = [], activeTextBoxId = null, onSelectTextBox, locked = false, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onFontFamilyChange, detectedFonts = [], onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize = { width: 220, height: 64 }, placedTextSize = 16, placedTextColor = "#222222", isBold = false, isItalic = false, isUnderline = false, isTextEditing = true, fontFamily = "Helvetica" }: {
   pdf: PDFDocumentProxy;
   pageNumber: number;
   images?: PlacedImage[];
@@ -106,6 +108,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, images = [], act
   locked?: boolean;
   scale: number;
   thumbnail?: boolean;
+  searchHighlights?: ExtractedTextItem[];
   onPlaceText?: (point: { x: number; y: number }) => void;
   onResizeText?: (size: { width: number; height: number }) => void;
   onTextChange?: (value: string) => void;
@@ -245,6 +248,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, images = [], act
     onPlaceText({ x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) });
   }}>
     <canvas ref={canvasRef} />
+    {!thumbnail && pageDimensions.width > 0 && searchHighlights.filter(item => item.pageNumber === pageNumber).map(item => <div key={`search-${item.id}`} className="pdf-search-highlight" style={{ left: `${item.x / pageDimensions.width * 100}%`, bottom: `${item.y / pageDimensions.height * 100}%`, width: `${Math.max(item.width, 3) / pageDimensions.width * 100}%`, height: `${Math.max(item.height, 6) / pageDimensions.height * 100}%` }} />)}
     {!thumbnail && pageDimensions.width > 0 && images.filter(image => image.pageNumber === pageNumber).map(image => {
       const active = image.id === activeImageId;
       const saveImageUndo = () => { onBeforeImageChange?.(); };
@@ -423,35 +427,39 @@ export default function PdfViewer({ images, activeImageId, onSelectImage, onUpda
     async function extractText() {
       if (!pdf) return;
       try {
-        const page = await pdf.getPage(pageNumber);
-        const content = await page.getTextContent();
-        if (cancelled) return;
-        const extracted = content.items.flatMap((item, index) => {
-          if (!("str" in item) || !item.str.trim()) return [];
-          const transform = item.transform;
-          return [{
-            id: `${pageNumber}-${index}`,
-            text: item.str,
-            x: Number(transform[4].toFixed(2)),
-            y: Number(transform[5].toFixed(2)),
-            width: Number(item.width.toFixed(2)),
-            height: Number(item.height.toFixed(2)),
-            fontName: item.fontName
-          }];
-        });
-        onTextItems(extracted);
+        const extracted: ExtractedTextItem[] = [];
+        for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
+          const page = await pdf.getPage(pageNo);
+          const content = await page.getTextContent();
+          if (cancelled) return;
+          content.items.forEach((item, index) => {
+            if (!("str" in item) || !item.str.trim()) return;
+            const transform = item.transform;
+            extracted.push({
+              id: `${pageNo}-${index}`,
+              pageNumber: pageNo,
+              text: item.str,
+              x: Number(transform[4].toFixed(2)),
+              y: Number(transform[5].toFixed(2)),
+              width: Number(item.width.toFixed(2)),
+              height: Number(item.height.toFixed(2)),
+              fontName: item.fontName
+            });
+          });
+        }
+        if (!cancelled) onTextItems(extracted);
       } catch {
         if (!cancelled) onTextItems([]);
       }
     }
     void extractText();
     return () => { cancelled = true; };
-  }, [pdf, pageNumber, onTextItems]);
+  }, [pdf, onTextItems]);
 
   if (loading) return <div className="pdf-state">Loading PDF pages…</div>;
   if (error) return <div className="pdf-state pdf-state-error"><strong>Could not render this PDF</strong><span>{error}</span><small>Try another PDF or check that the file is not damaged or password-protected.</small></div>;
   if (!pdf) return null;
-  return <PdfCanvas pdf={pdf} onBeforeImageChange={onBeforeImageChange} images={images} activeImageId={activeImageId} onSelectImage={onSelectImage} onUpdateImage={onUpdateImage} onDoneImage={onDoneImage} onDeleteImage={onDeleteImage} textBoxes={textBoxes} activeTextBoxId={activeTextBoxId} onSelectTextBox={onSelectTextBox} locked={locked} pageNumber={pageNumber} scale={scale} onPlaceText={onPlaceText} onResizeText={onResizeText} onTextChange={onTextChange} onTextSizeChange={onTextSizeChange} onTextColorChange={onTextColorChange} fontFamily={fontFamily} onFontFamilyChange={onFontFamilyChange} detectedFonts={detectedFonts} onBoldChange={onBoldChange} onItalicChange={onItalicChange} onUnderlineChange={onUnderlineChange} onDoneEditing={onDoneEditing} onDeleteText={onDeleteText} onEditText={onEditText} placedText={placedText} placedAt={placedAt} boxSize={boxSize} placedTextSize={placedTextSize} placedTextColor={placedTextColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} />;
+  return <PdfCanvas pdf={pdf} searchHighlights={searchHighlights} onBeforeImageChange={onBeforeImageChange} images={images} activeImageId={activeImageId} onSelectImage={onSelectImage} onUpdateImage={onUpdateImage} onDoneImage={onDoneImage} onDeleteImage={onDeleteImage} textBoxes={textBoxes} activeTextBoxId={activeTextBoxId} onSelectTextBox={onSelectTextBox} locked={locked} pageNumber={pageNumber} scale={scale} onPlaceText={onPlaceText} onResizeText={onResizeText} onTextChange={onTextChange} onTextSizeChange={onTextSizeChange} onTextColorChange={onTextColorChange} fontFamily={fontFamily} onFontFamilyChange={onFontFamilyChange} detectedFonts={detectedFonts} onBoldChange={onBoldChange} onItalicChange={onItalicChange} onUnderlineChange={onUnderlineChange} onDoneEditing={onDoneEditing} onDeleteText={onDeleteText} onEditText={onEditText} placedText={placedText} placedAt={placedAt} boxSize={boxSize} placedTextSize={placedTextSize} placedTextColor={placedTextColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} />;
 }
 
 export function PdfThumbnail({ pdf, pageNumber, active, onClick }: {
