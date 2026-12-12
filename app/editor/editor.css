@@ -514,3 +514,86 @@
     gap: 6px;
   }
 }
+
+
+/* Compact symbol-first floating text toolbar */
+.pdf-floating-textbox-bar {
+  gap: 2px;
+  padding: 3px;
+}
+.pdf-floating-textbox-bar > button,
+.pdf-floating-textbox-bar .pdf-floating-drag-handle {
+  flex-basis: 30px;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  font-size: 16px;
+}
+.pdf-floating-textbox-bar .pdf-font-family-control {
+  gap: 3px;
+  padding: 0 3px;
+}
+.pdf-floating-textbox-bar .pdf-font-symbol {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+.pdf-floating-textbox-bar .pdf-font-family-control select {
+  max-width: 112px;
+  height: 30px;
+  padding: 2px 16px 2px 4px;
+  font-size: 11px;
+}
+.pdf-floating-textbox-bar .pdf-font-size-control {
+  gap: 0;
+  padding: 0 2px;
+}
+.pdf-floating-textbox-bar .pdf-font-size-control .font-size-step {
+  flex-basis: 19px;
+  width: 19px;
+  min-width: 19px;
+  height: 28px;
+  min-height: 28px;
+  font-size: 15px;
+}
+.pdf-floating-textbox-bar .pdf-font-size-control input[type="number"] {
+  flex-basis: 29px;
+  width: 29px;
+  min-width: 29px;
+  height: 28px;
+  min-height: 28px;
+}
+.pdf-floating-textbox-bar .pdf-color-control {
+  flex-basis: 30px;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  font-size: 17px;
+}
+.pdf-floating-textbox-bar .pdf-floating-drag-handle {
+  font-size: 20px;
+}
+@media (max-width: 700px) {
+  .pdf-floating-textbox-bar {
+    gap: 1px;
+    padding: 2px;
+    max-height: 38px;
+  }
+  .pdf-floating-textbox-bar > button,
+  .pdf-floating-textbox-bar .pdf-floating-drag-handle {
+    flex-basis: 29px;
+    width: 29px;
+    min-width: 29px;
+    height: 32px;
+    min-height: 32px;
+  }
+  .pdf-floating-textbox-bar .pdf-font-family-control select {
+    max-width: 96px;
+    height: 32px;
+    font-size: 12px;
+  }
+  .pdf-floating-textbox-bar .pdf-font-size-control input[type="number"] {
+    font-size: 16px;
+  }
+}
