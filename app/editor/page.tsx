@@ -48,9 +48,10 @@ export default function EditorPage() {
     const probe = new Image(); probe.src = dataUrl; await probe.decode();
     const ratio = Math.min(1, 220 / probe.naturalWidth);
     const id = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `image-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    if (placedAt) finishTextEditing();
     setImages(current => [...current, { id, pageNumber, dataUrl, mimeType: file.type, x: 72, y: 500, width: probe.naturalWidth * ratio, height: probe.naturalHeight * ratio, cropX: 0, cropY: 0, cropWidth: 1, cropHeight: 1, filter: "none" }]);
     setActiveImageId(id); setPlacedAt(null); setActiveTextBoxId(null); setIsTextEditing(false);
-  }, [isExported, pageNumber]);
+  }, [isExported, pageNumber, placedAt, finishTextEditing]);
   const updateImage = useCallback((id: string, patch: Partial<PlacedImage>) => { if (!isExported) setImages(current => current.map(item => item.id === id ? { ...item, ...patch } : item)); }, [isExported]);
   const deleteImage = useCallback(() => { if (!isExported && activeImageId) setImages(current => current.filter(item => item.id !== activeImageId)); setActiveImageId(null); }, [isExported, activeImageId]);
   const finishTextEditing = useCallback(() => {
@@ -66,13 +67,13 @@ export default function EditorPage() {
     if (isExported) return;
     if (placedAt) finishTextEditing();
     const id = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `textbox-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    setActiveTextBoxId(id); setPlacedAt({ x: 72, y: 640 }); setNewText("");
+    setActiveImageId(null); setActiveTextBoxId(id); setPlacedAt({ x: 72, y: 640 }); setNewText("");
     setBoxSize({ width: 220, height: 64 }); setFontSize(12); setTextColor("#222222");
     setIsBold(false); setIsItalic(false); setIsUnderline(false); setFontFamily("Helvetica"); setIsTextEditing(true);
   }, [isExported, placedAt, finishTextEditing]);
   const selectTextBox = useCallback((box: PlacedTextBox) => {
     if (isExported) return;
-    setActiveTextBoxId(box.id); setPlacedAt({ x: box.x, y: box.y }); setNewText(box.text);
+    setActiveImageId(null); setActiveTextBoxId(box.id); setPlacedAt({ x: box.x, y: box.y }); setNewText(box.text);
     setBoxSize({ width: box.width, height: box.height }); setFontSize(box.fontSize); setTextColor(box.color);
     setIsBold(box.bold); setIsItalic(box.italic); setIsUnderline(box.underline); setFontFamily(box.fontFamily);
     setPageNumber(box.pageNumber); setIsTextEditing(true);
