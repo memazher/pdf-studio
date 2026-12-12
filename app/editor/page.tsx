@@ -41,6 +41,8 @@ export default function EditorPage() {
   const [pdfTextDraft, setPdfTextDraft] = useState("");
   const [isApplyingPdfText, setIsApplyingPdfText] = useState(false);
   const [pdfTextEditError, setPdfTextEditError] = useState("");
+  const [pdfTextColor, setPdfTextColor] = useState("#000000");
+  const [pdfTextAlignment, setPdfTextAlignment] = useState<"left" | "center" | "right">("left");
   const historyRef = useRef<Array<{ textBoxes: PlacedTextBox[]; images: PlacedImage[]; pdfBytes: Uint8Array; pageCount: number }>>([]);
   const futureRef = useRef<Array<{ textBoxes: PlacedTextBox[]; images: PlacedImage[]; pdfBytes: Uint8Array; pageCount: number }>>([]);
   const [isExporting, setIsExporting] = useState(false);
@@ -263,6 +265,8 @@ export default function EditorPage() {
   const openPdfTextEditor = useCallback(() => {
     if (!selectedPdfText || isExported) return;
     setPdfTextDraft(selectedPdfText.text);
+    setPdfTextColor("#000000");
+    setPdfTextAlignment("left");
     setPdfTextEditError("");
     setShowPdfTextEditor(true);
   }, [selectedPdfText, isExported]);
@@ -294,18 +298,23 @@ export default function EditorPage() {
       // Keep the source text's measured size and original baseline/left position.
       let replacementSize = Math.max(5, selectedPdfText.fontSize || selectedPdfText.height * 0.82);
       while (replacementSize > 5 && font.widthOfTextAtSize(pdfTextDraft, replacementSize) > availableTextWidth) replacementSize -= 0.25;
-      if (font.widthOfTextAtSize(pdfTextDraft, replacementSize) > availableTextWidth) {
+      const replacementWidth = font.widthOfTextAtSize(pdfTextDraft, replacementSize);
+      if (replacementWidth > availableTextWidth) {
         throw new Error("This replacement is too long to fit on the remaining page width. Please shorten it.");
       }
       pushHistory();
       page.drawRectangle({ x: boxX, y: boxY, width: coverWidth, height: boxHeight, color: rgb(1, 1, 1) });
+      const alignmentWidth = Math.min(availableTextWidth, Math.max(coverWidth, replacementWidth));
+      const alignmentOffset = pdfTextAlignment === "center" ? (alignmentWidth - replacementWidth) / 2 : pdfTextAlignment === "right" ? alignmentWidth - replacementWidth : 0;
+      const hex = pdfTextColor.replace("#", "");
+      const textRgb = rgb(parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4, 6), 16) / 255);
       page.drawText(pdfTextDraft, {
-        x: selectedPdfText.x,
+        x: selectedPdfText.x + Math.max(0, alignmentOffset),
         y: selectedPdfText.y,
         size: replacementSize,
         font,
-        color: rgb(0, 0, 0),
-        maxWidth: availableTextWidth,
+        color: textRgb,
+        maxWidth: alignmentWidth,
       });
       const saved = await doc.save();
       setPdfBytes(new Uint8Array(saved));
@@ -319,7 +328,7 @@ export default function EditorPage() {
     } finally {
       setIsApplyingPdfText(false);
     }
-  }, [selectedPdfText, pdfBytes, isExported, isApplyingPdfText, pdfTextDraft, pushHistory]);
+  }, [selectedPdfText, pdfBytes, isExported, isApplyingPdfText, pdfTextDraft, pdfTextColor, pdfTextAlignment, pushHistory]);
   const searchResults = searchQuery.trim()
     ? extractedTextItems.flatMap(item => {
         const query = searchQuery.trim().toLocaleLowerCase();
@@ -503,7 +512,7 @@ export default function EditorPage() {
         <button onClick={() => changeZoom(0.1)} aria-label="Zoom in" disabled={scale >= 2.5}><ZoomIn size={16} /></button>
       </div>
       {selectedPdfText && !isExported && <div className="pdf-text-selection-panel"><span><strong>Selected PDF text</strong><span className="pdf-text-selection-value">{selectedPdfText.text}</span></span><div className="pdf-text-selection-actions"><button type="button" className="pdf-text-edit-action" onClick={openPdfTextEditor}><PenLine size={14} /> Edit Text</button><button type="button" onClick={() => setSelectedPdfText(null)}>Clear</button></div></div>}
-      {showPdfTextEditor && selectedPdfText && typeof document !== "undefined" && createPortal(<div className="pdf-text-edit-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowPdfTextEditor(false); }}><section className="pdf-text-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="pdf-text-edit-title"><div className="pdf-text-edit-heading"><div><strong id="pdf-text-edit-title">Edit existing PDF text</strong><small>Page {selectedPdfText.pageNumber}</small></div><button type="button" onClick={() => setShowPdfTextEditor(false)} aria-label="Close editor">×</button></div><label htmlFor="pdf-existing-text-input">Text</label><textarea id="pdf-existing-text-input" value={pdfTextDraft} onChange={event => setPdfTextDraft(event.target.value)} rows={4} autoFocus /><p>Replacement is drawn over the original text. Complex backgrounds and original font styling may not be preserved exactly.</p>{pdfTextEditError && <p className="pdf-text-edit-error" role="alert">{pdfTextEditError}</p>}<div className="pdf-text-edit-buttons"><button type="button" className="cancel" onClick={() => setShowPdfTextEditor(false)} disabled={isApplyingPdfText}>Cancel</button><button type="button" className="apply" onClick={() => void applyPdfTextEdit()} disabled={isApplyingPdfText || !pdfTextDraft.trim()}>{isApplyingPdfText ? "Applying…" : "Apply changes"}</button></div></section></div>, document.body)}
+      {showPdfTextEditor && selectedPdfText && typeof document !== "undefined" && createPortal(<div className="pdf-text-edit-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowPdfTextEditor(false); }}><section className="pdf-text-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="pdf-text-edit-title"><div className="pdf-text-edit-heading"><div><strong id="pdf-text-edit-title">Edit existing PDF text</strong><small>Page {selectedPdfText.pageNumber}</small></div><button type="button" onClick={() => setShowPdfTextEditor(false)} aria-label="Close editor">×</button></div><label htmlFor="pdf-existing-text-input">Text</label><textarea id="pdf-existing-text-input" value={pdfTextDraft} onChange={event => setPdfTextDraft(event.target.value)} rows={4} autoFocus /><div className="pdf-text-style-controls"><label htmlFor="pdf-existing-text-color">Text colour</label><input id="pdf-existing-text-color" type="color" value={pdfTextColor} onChange={event => setPdfTextColor(event.target.value)} aria-label="Replacement text colour" /><label htmlFor="pdf-existing-text-align">Alignment</label><select id="pdf-existing-text-align" value={pdfTextAlignment} onChange={event => setPdfTextAlignment(event.target.value as "left" | "center" | "right")}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></div><p>Replacement is drawn over the original text. Complex backgrounds and original font styling may not be preserved exactly.</p>{pdfTextEditError && <p className="pdf-text-edit-error" role="alert">{pdfTextEditError}</p>}<div className="pdf-text-edit-buttons"><button type="button" className="cancel" onClick={() => setShowPdfTextEditor(false)} disabled={isApplyingPdfText}>Cancel</button><button type="button" className="apply" onClick={() => void applyPdfTextEdit()} disabled={isApplyingPdfText || !pdfTextDraft.trim()}>{isApplyingPdfText ? "Applying…" : "Apply changes"}</button></div></section></div>, document.body)}
       {searchOpen && <div className="pdf-search-panel">
         <Search size={17} />
         <input type="search" value={searchQuery} onChange={event => { setSearchQuery(event.target.value); setSearchResultIndex(0); }} placeholder="Search text in this PDF…" aria-label="Search text in PDF" autoFocus />
