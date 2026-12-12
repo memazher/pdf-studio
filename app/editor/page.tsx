@@ -14,7 +14,7 @@ import "./editor.css";
 export default function EditorPage() {
   const router = useRouter();
   const [fileName, setFileName] = useState("No document selected");
-  const [fileUrl, setFileUrl] = useState("");
+  const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
   const [ready, setReady] = useState(false);
   const [pageCount, setPageCount] = useState(0);
   const [pageNumber, setPageNumber] = useState(1);
@@ -44,15 +44,15 @@ export default function EditorPage() {
 
   useEffect(() => {
     let cancelled = false;
-    let createdUrl = "";
     async function restorePdf() {
       try {
         const saved = await loadCurrentPdf();
         if (cancelled) return;
         if (!saved) { router.replace("/"); return; }
-        createdUrl = URL.createObjectURL(saved.file);
+        const bytes = new Uint8Array(await saved.file.arrayBuffer());
+        if (cancelled) return;
         setFileName(saved.name);
-        setFileUrl(createdUrl);
+        setPdfBytes(bytes);
         setReady(true);
       } catch (restoreError) {
         if (!cancelled) {
@@ -64,20 +64,15 @@ export default function EditorPage() {
     void restorePdf();
     return () => {
       cancelled = true;
-      // Keep the object URL alive while this editor page is open; PDF.js and export both use it.
-      if (createdUrl) URL.revokeObjectURL(createdUrl);
     };
   }, [router]);
 
   async function addTextAndExport() {
-    if (!newText.trim() || !fileUrl || isExporting || !placedAt) return;
+    if (!newText.trim() || !pdfBytes || isExporting || !placedAt) return;
     setIsExporting(true);
     setNotice("");
     try {
-      const response = await fetch(fileUrl);
-      if (!response.ok) throw new Error("Could not read the original PDF.");
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      const pdfDoc = await PDFDocument.load(bytes);
+      const pdfDoc = await PDFDocument.load(new Uint8Array(pdfBytes));
       const page = pdfDoc.getPage(pageNumber - 1);
       const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
       const hex = textColor.replace("#", "");
@@ -110,7 +105,7 @@ export default function EditorPage() {
   }
 
   if (!ready) return <main className="editor-loading">Opening your document…</main>;
-  if (!fileUrl) return <main className="editor-loading">{notice || "No PDF is available. Please choose the file again."}<button className="export-button" onClick={() => router.push("/")}>Choose a PDF</button></main>;
+  if (!pdfBytes) return <main className="editor-loading">{notice || "No PDF is available. Please choose the file again."}<button className="export-button" onClick={() => router.push("/")}>Choose a PDF</button></main>;
 
   const filteredText = textItems.filter((item) => item.text.toLowerCase().includes(textFilter.toLowerCase()));
 
@@ -150,7 +145,7 @@ export default function EditorPage() {
             <span>Page <strong>{pageNumber}</strong> of {pageCount || "…"}</span>
             <button className="icon-button" onClick={() => setPageNumber((p) => Math.min(pageCount, p + 1))} disabled={!pageCount || pageNumber >= pageCount} aria-label="Next page"><ChevronRight size={17} /></button>
           </div>
-          <div className="pdf-canvas-stage"><PdfViewer fileUrl={fileUrl} onPageCount={handlePageCount} onTextItems={handleTextItems} pageNumber={pageNumber} scale={scale} onPlaceText={handlePlaceText} onResizeText={handleResizeText} onTextChange={setNewText} onTextSizeChange={setFontSize} onTextColorChange={setTextColor} placedText={newText} placedAt={placedAt} boxSize={boxSize} placedTextSize={fontSize} placedTextColor={textColor} /></div>
+          <div className="pdf-canvas-stage"><PdfViewer pdfData={pdfBytes} onPageCount={handlePageCount} onTextItems={handleTextItems} pageNumber={pageNumber} scale={scale} onPlaceText={handlePlaceText} onResizeText={handleResizeText} onTextChange={setNewText} onTextSizeChange={setFontSize} onTextColorChange={setTextColor} placedText={newText} placedAt={placedAt} boxSize={boxSize} placedTextSize={fontSize} placedTextColor={textColor} /></div>
         </div>
         <aside className="properties-rail">
           <h3>Add text to page {pageNumber}</h3>
