@@ -43,6 +43,7 @@ export default function EditorPage() {
   const [pdfTextEditError, setPdfTextEditError] = useState("");
   const [pdfTextColor, setPdfTextColor] = useState("#000000");
   const [pdfTextAlignment, setPdfTextAlignment] = useState<"left" | "center" | "right">("left");
+  const [pdfTextFontId, setPdfTextFontId] = useState("noto-sans-math");
   const historyRef = useRef<Array<{ textBoxes: PlacedTextBox[]; images: PlacedImage[]; pdfBytes: Uint8Array; pageCount: number }>>([]);
   const futureRef = useRef<Array<{ textBoxes: PlacedTextBox[]; images: PlacedImage[]; pdfBytes: Uint8Array; pageCount: number }>>([]);
   const [isExporting, setIsExporting] = useState(false);
@@ -267,6 +268,12 @@ export default function EditorPage() {
     setPdfTextDraft(selectedPdfText.text);
     setPdfTextColor("#000000");
     setPdfTextAlignment("left");
+    const sourceFont = (selectedPdfText.fontFamily || selectedPdfText.fontName || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const matchedFont = FREE_FONT_OPTIONS.find(option => {
+      const candidate = option.name.toLowerCase().replace(/[^a-z0-9]/g, "");
+      return sourceFont && (sourceFont === candidate || sourceFont.includes(candidate) || candidate.includes(sourceFont));
+    });
+    setPdfTextFontId(matchedFont?.id || "noto-sans-math");
     setPdfTextEditError("");
     setShowPdfTextEditor(true);
   }, [selectedPdfText, isExported]);
@@ -283,13 +290,13 @@ export default function EditorPage() {
     try {
       const doc = await PDFDocument.load(new Uint8Array(pdfBytes));
       const page = doc.getPage(selectedPdfText.pageNumber - 1);
-      // Standard PDF fonts use WinAnsi and cannot encode many Unicode characters
-      // (including mathematical alphanumeric symbols). Use an embedded Unicode font.
-      const unicodeFontUrl = "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansmath/NotoSansMath-Regular.ttf";
-      const unicodeFontResponse = await fetch(unicodeFontUrl);
-      if (!unicodeFontResponse.ok) throw new Error("Could not load the Unicode font. Check your internet connection and try again.");
+      // Embed the selected replacement font. The source PDF font is not necessarily extractable.
+      const selectedFontOption = FREE_FONT_OPTIONS.find(option => option.id === pdfTextFontId);
+      const replacementFontUrl = selectedFontOption?.url || "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansmath/NotoSansMath-Regular.ttf";
+      const fontResponse = await fetch(replacementFontUrl);
+      if (!fontResponse.ok) throw new Error("Could not load the selected font. Check your internet connection or choose another font.");
       doc.registerFontkit(fontkit);
-      const font = await doc.embedFont(new Uint8Array(await unicodeFontResponse.arrayBuffer()), { subset: true });
+      const font = await doc.embedFont(new Uint8Array(await fontResponse.arrayBuffer()), { subset: true });
       const boxX = Math.max(0, selectedPdfText.x - 1);
       const boxY = Math.max(0, selectedPdfText.y - 2);
       const coverWidth = Math.min(page.getWidth() - boxX, Math.max(selectedPdfText.width + 3, 8));
@@ -328,7 +335,7 @@ export default function EditorPage() {
     } finally {
       setIsApplyingPdfText(false);
     }
-  }, [selectedPdfText, pdfBytes, isExported, isApplyingPdfText, pdfTextDraft, pdfTextColor, pdfTextAlignment, pushHistory]);
+  }, [selectedPdfText, pdfBytes, isExported, isApplyingPdfText, pdfTextDraft, pdfTextColor, pdfTextAlignment, pdfTextFontId, pushHistory]);
   const searchResults = searchQuery.trim()
     ? extractedTextItems.flatMap(item => {
         const query = searchQuery.trim().toLocaleLowerCase();
@@ -512,7 +519,7 @@ export default function EditorPage() {
         <button onClick={() => changeZoom(0.1)} aria-label="Zoom in" disabled={scale >= 2.5}><ZoomIn size={16} /></button>
       </div>
       {selectedPdfText && !isExported && <div className="pdf-text-selection-panel"><span><strong>Selected PDF text</strong><span className="pdf-text-selection-value">{selectedPdfText.text}</span></span><div className="pdf-text-selection-actions"><button type="button" className="pdf-text-edit-action" onClick={openPdfTextEditor}><PenLine size={14} /> Edit Text</button><button type="button" onClick={() => setSelectedPdfText(null)}>Clear</button></div></div>}
-      {showPdfTextEditor && selectedPdfText && typeof document !== "undefined" && createPortal(<div className="pdf-text-edit-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowPdfTextEditor(false); }}><section className="pdf-text-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="pdf-text-edit-title"><div className="pdf-text-edit-heading"><div><strong id="pdf-text-edit-title">Edit existing PDF text</strong><small>Page {selectedPdfText.pageNumber}</small></div><button type="button" onClick={() => setShowPdfTextEditor(false)} aria-label="Close editor">×</button></div><div className="pdf-text-source-info" aria-label="Detected original text properties"><div><span>Detected font</span><strong>{selectedPdfText.fontFamily || selectedPdfText.fontName || "Unknown"}</strong></div><div><span>Original size</span><strong>{selectedPdfText.fontSize.toFixed(1)} pt</strong></div></div><div className="pdf-text-style-controls"><label htmlFor="pdf-existing-text-color">Replacement colour</label><input id="pdf-existing-text-color" type="color" value={pdfTextColor} onChange={event => setPdfTextColor(event.target.value)} aria-label="Replacement text colour" /><label htmlFor="pdf-existing-text-align">Alignment</label><select id="pdf-existing-text-align" value={pdfTextAlignment} onChange={event => setPdfTextAlignment(event.target.value as "left" | "center" | "right")}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></div><label htmlFor="pdf-existing-text-input">Text</label><textarea id="pdf-existing-text-input" value={pdfTextDraft} onChange={event => setPdfTextDraft(event.target.value)} rows={4} /><p>Replacement is drawn over the original text. Complex backgrounds and original font styling may not be preserved exactly.</p>{pdfTextEditError && <p className="pdf-text-edit-error" role="alert">{pdfTextEditError}</p>}<div className="pdf-text-edit-buttons"><button type="button" className="cancel" onClick={() => setShowPdfTextEditor(false)} disabled={isApplyingPdfText}>Cancel</button><button type="button" className="apply" onClick={() => void applyPdfTextEdit()} disabled={isApplyingPdfText || !pdfTextDraft.trim()}>{isApplyingPdfText ? "Applying…" : "Apply changes"}</button></div></section></div>, document.body)}
+      {showPdfTextEditor && selectedPdfText && typeof document !== "undefined" && createPortal(<div className="pdf-text-edit-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowPdfTextEditor(false); }}><section className="pdf-text-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="pdf-text-edit-title"><div className="pdf-text-edit-heading"><div><strong id="pdf-text-edit-title">Edit existing PDF text</strong><small>Page {selectedPdfText.pageNumber}</small></div><button type="button" onClick={() => setShowPdfTextEditor(false)} aria-label="Close editor">×</button></div><div className="pdf-text-source-info" aria-label="Detected original text properties"><div><span>Detected font</span><strong>{selectedPdfText.fontFamily || selectedPdfText.fontName || "Unknown"}</strong></div><div><span>Original size</span><strong>{selectedPdfText.fontSize.toFixed(1)} pt</strong></div></div><div className="pdf-text-style-controls"><label htmlFor="pdf-existing-text-font">Replacement font</label><select id="pdf-existing-text-font" value={pdfTextFontId} onChange={event => setPdfTextFontId(event.target.value)}><option value="noto-sans-math">Noto Sans Math (Unicode)</option>{FREE_FONT_OPTIONS.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}</select><label htmlFor="pdf-existing-text-color">Replacement colour</label><input id="pdf-existing-text-color" type="color" value={pdfTextColor} onChange={event => setPdfTextColor(event.target.value)} aria-label="Replacement text colour" /><label htmlFor="pdf-existing-text-align">Alignment</label><select id="pdf-existing-text-align" value={pdfTextAlignment} onChange={event => setPdfTextAlignment(event.target.value as "left" | "center" | "right")}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></div><label htmlFor="pdf-existing-text-input">Text</label><textarea id="pdf-existing-text-input" value={pdfTextDraft} onChange={event => setPdfTextDraft(event.target.value)} rows={4} /><p>Replacement uses the selected font. The original PDF font is detected for reference; if it is not available in the font list, choose the closest match. Complex backgrounds and original font styling may not be preserved exactly.</p>{pdfTextEditError && <p className="pdf-text-edit-error" role="alert">{pdfTextEditError}</p>}<div className="pdf-text-edit-buttons"><button type="button" className="cancel" onClick={() => setShowPdfTextEditor(false)} disabled={isApplyingPdfText}>Cancel</button><button type="button" className="apply" onClick={() => void applyPdfTextEdit()} disabled={isApplyingPdfText || !pdfTextDraft.trim()}>{isApplyingPdfText ? "Applying…" : "Apply changes"}</button></div></section></div>, document.body)}
       {searchOpen && <div className="pdf-search-panel">
         <Search size={17} />
         <input type="search" value={searchQuery} onChange={event => { setSearchQuery(event.target.value); setSearchResultIndex(0); }} placeholder="Search text in this PDF…" aria-label="Search text in PDF" autoFocus />
