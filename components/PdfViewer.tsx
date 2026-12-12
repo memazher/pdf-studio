@@ -460,7 +460,22 @@ export function PdfThumbnail({ pdf, pageNumber, active, onClick }: {
   active: boolean;
   onClick: () => void;
 }) {
-  return <button className={`pdf-thumbnail ${active ? "active" : ""}`} onClick={onClick}><PdfCanvas pdf={pdf} pageNumber={pageNumber} scale={1} thumbnail /><span>{pageNumber}</span></button>;
+  const hostRef = useRef<HTMLButtonElement | null>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host || visible) return;
+    if (typeof IntersectionObserver === "undefined") { setVisible(true); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) { setVisible(true); observer.disconnect(); }
+    }, { rootMargin: "320px 0px" });
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, [visible]);
+  return <button ref={hostRef} className={`pdf-thumbnail ${active ? "active" : ""}`} onClick={onClick}>
+    {visible ? <PdfCanvas pdf={pdf} pageNumber={pageNumber} scale={1} thumbnail /> : <span className="pdf-thumbnail-placeholder" aria-hidden="true" />}
+    <span>{pageNumber}</span>
+  </button>;
 }
 
 export function PageOrganizer({ pdfData, pageCount, currentPage, onClose, onGoToPage, onReorder, onRotate, onDuplicate, onDelete }: {
@@ -490,37 +505,50 @@ export function PageOrganizer({ pdfData, pageCount, currentPage, onClose, onGoTo
     void load(); return () => { cancelled = true; if (task) void task.destroy(); };
   }, [pdfData]);
   const toggle = (n: number) => setSelected(items => { const next = items.includes(n) ? items.filter(x => x !== n) : [...items, n]; selectedRef.current = next; return next; });
-  const move = (target: number) => {
+  const setSelection = (items: number[]) => { selectedRef.current = items; setSelected(items); };
+  const move = (target: number, after = false) => {
     const active = draggedRef.current;
     const currentOrder = orderRef.current;
-    if (active === null || active === target) return;
+    if (active === null) return;
     const chosen = selectedRef.current;
-    const moving = chosen.includes(active) ? chosen : [active];
+    const moving = currentOrder.filter(n => (chosen.includes(active) ? chosen : [active]).includes(n));
+    if (!moving.length || moving.includes(target)) return;
     const next = currentOrder.filter(n => !moving.includes(n));
     const targetIndex = next.indexOf(target);
     if (targetIndex < 0) return;
-    next.splice(targetIndex, 0, ...currentOrder.filter(n => moving.includes(n)));
-    orderRef.current = next;
-    setOrder(next);
+    next.splice(targetIndex + (after ? 1 : 0), 0, ...moving);
+    if (next.some((n, index) => n !== currentOrder[index])) { orderRef.current = next; setOrder(next); }
   };
-  const applyOrder = () => { onReorder(order); onClose(); };
+  const handlePointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (event.pointerType === "mouse" || draggedRef.current === null) return;
+    const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-page-number]");
+    if (!hit) return;
+    const target = Number(hit.dataset.pageNumber);
+    if (!target || target === draggedRef.current) return;
+    const rect = hit.getBoundingClientRect();
+    const after = view === "grid" ? event.clientX > rect.left + rect.width / 2 : event.clientY > rect.top + rect.height / 2;
+    move(target, after);
+    const scroller = hit.closest<HTMLElement>(".page-organizer-pages");
+    if (scroller) { const bounds = scroller.getBoundingClientRect(); if (event.clientY < bounds.top + 56) scroller.scrollTop -= 14; else if (event.clientY > bounds.bottom - 56) scroller.scrollTop += 14; }
+  };
+    const applyOrder = () => { onReorder(order); onClose(); };
   const pages = order.length ? order : Array.from({ length: pageCount }, (_, i) => i + 1);
   return <div className="page-organizer-backdrop" onClick={onClose}>
     <section className="page-organizer" role="dialog" aria-modal="true" aria-label="Organize PDF pages" onClick={e => e.stopPropagation()}>
       <header className="page-organizer-header"><div><h2>Organize Pages</h2><span>{pageCount} pages · {selected.length} selected</span></div><button onClick={onClose} aria-label="Close organizer">✕</button></header>
       <div className="page-organizer-actions">
         <div className="page-organizer-views"><button className={view === "grid" ? "active" : ""} onClick={() => setView("grid")}>▦ Grid</button><button className={view === "list" ? "active" : ""} onClick={() => setView("list")}>☷ List</button></div>
-        <button onClick={() => setSelected(selected.length === pages.length ? [] : [...pages])}>{selected.length === pages.length ? "Clear selection" : "Select all"}</button>
+        <button onClick={() => setSelection(selected.length === pages.length ? [] : [...pages])}>{selected.length === pages.length ? "Clear selection" : "Select all"}</button>
         <button disabled={!selected.length} onClick={() => onRotate(selected)}>↻ Rotate</button>
         <button disabled={!selected.length} onClick={() => onDuplicate(selected)}>▣ Duplicate</button>
         <button disabled={!selected.length || selected.length >= pageCount} onClick={() => onDelete(selected)}>⌫ Delete</button>
       </div>
       <p className="page-organizer-hint">Drag pages to reorder. Select multiple pages using the checkboxes.</p>
       <div className={`page-organizer-pages ${view}`}>
-        {pages.map((n, index) => <article key={`${n}-${index}`} data-page-number={n} className={`page-organizer-card ${selected.includes(n) ? "selected" : ""} ${currentPage === n ? "current" : ""} ${dragged === n ? "dragging" : ""}`} draggable onDragStart={() => { setDrag(n); if (!selected.includes(n)) { selectedRef.current = [n]; setSelected([n]); } }} onDragOver={e => e.preventDefault()} onDrop={() => { move(n); setDrag(null); }} onClick={() => toggle(n)}>
-          <button type="button" className="page-organizer-drag-handle" aria-label={`Drag page ${n}`} title="Drag to move" onClick={e => e.stopPropagation()} onPointerDown={e => { if (e.pointerType === "mouse") return; e.preventDefault(); e.stopPropagation(); setDrag(n); if (!selectedRef.current.includes(n)) { selectedRef.current = [n]; setSelected([n]); } e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={e => { if (e.pointerType === "mouse" || draggedRef.current === null) return; const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-page-number]"); const target = Number(hit?.getAttribute("data-page-number")); if (target) move(target); }} onPointerUp={() => setDrag(null)} onPointerCancel={() => setDrag(null)}>⠿</button>
+        {pages.map((n, index) => <article key={`${n}-${index}`} data-page-number={n} className={`page-organizer-card ${selected.includes(n) ? "selected" : ""} ${currentPage === n ? "current" : ""} ${dragged === n ? "dragging" : ""}`} draggable onDragStart={() => { setDrag(n); if (!selected.includes(n)) { selectedRef.current = [n]; setSelected([n]); } }} onDragOver={e => e.preventDefault()} onDrop={(e) => { const rect = e.currentTarget.getBoundingClientRect(); const after = view === "grid" ? e.clientX > rect.left + rect.width / 2 : e.clientY > rect.top + rect.height / 2; move(n, after); setDrag(null); }} onClick={() => toggle(n)}>
+          <button type="button" className="page-organizer-drag-handle" aria-label={`Drag page ${n}`} title="Drag to move" onClick={e => e.stopPropagation()} onPointerDown={e => { if (e.pointerType === "mouse") return; e.preventDefault(); e.stopPropagation(); setDrag(n); if (!selectedRef.current.includes(n)) { selectedRef.current = [n]; setSelected([n]); } e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={handlePointerMove} onPointerUp={() => setDrag(null)} onPointerCancel={() => setDrag(null)}>⠿</button>
           <label onClick={e => e.stopPropagation()}><input type="checkbox" checked={selected.includes(n)} onChange={() => toggle(n)} /><span>Page {n}</span></label>
-          <div className="page-organizer-preview" title={`Go to page ${n}`}>{pdf ? <PdfThumbnail pdf={pdf} pageNumber={n} active={currentPage === n} onClick={() => onGoToPage(n)} /> : <span className="page-organizer-loading">Loading…</span>}</div>
+          <div className="page-organizer-preview" title={`Go to page ${n}`}>{pdf ? <PdfThumbnail pdf={pdf} pageNumber={n} active={currentPage === n} onClick={(e) => { e.stopPropagation(); onGoToPage(n); }} /> : <span className="page-organizer-loading">Loading…</span>}</div>
           <small>Position {index + 1}</small>
         </article>)}
       </div>
