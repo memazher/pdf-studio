@@ -150,6 +150,14 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
   const [cropMode, setCropMode] = useState(false);
 
   useEffect(() => {
+    if (thumbnail) return;
+    const frame = window.requestAnimationFrame(() => {
+      canvasWrapRef.current?.scrollIntoView({ behavior: "smooth", block: "start", inline: "nearest" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [pageNumber, thumbnail]);
+
+  useEffect(() => {
     if (!fontFamily.startsWith("free:")) return;
     const selected = FREE_FONT_OPTIONS.find((font) => font.id === fontFamily.slice(5));
     if (!selected) return;
