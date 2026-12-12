@@ -645,3 +645,21 @@
     margin: 0;
   }
 }
+
+
+/* Responsive floating image placement, crop and filter toolbar */
+.pdf-image-object{position:absolute;z-index:6;overflow:visible;touch-action:none;cursor:move;outline:1px dashed transparent;box-sizing:border-box}
+.pdf-image-object.active{outline:1px dashed #287db8}
+.pdf-image-crop-view{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.pdf-image-crop-view img{position:absolute;max-width:none;object-fit:fill;pointer-events:none;user-select:none}
+.pdf-image-crop-view.mobile-crop-zoom img{transform:scale(1.45);transform-origin:center center}
+.pdf-image-toolbar{position:absolute;left:0;bottom:calc(100% + 5px);display:flex;align-items:center;gap:3px;max-width:min(560px,calc(100vw - 20px));padding:4px;background:#fff;border:1px solid #69a9dc;border-radius:7px;box-shadow:0 3px 12px #142b3b30;z-index:40;overflow-x:auto;white-space:nowrap}
+.pdf-image-toolbar button,.pdf-image-toolbar select{height:30px;min-width:30px;padding:3px 6px;border:1px solid #d7e7f2;border-radius:5px;background:#fff;color:#287db8;font:12px Arial,sans-serif}
+.pdf-image-toolbar label{display:flex;align-items:center;gap:2px;color:#287db8;font-size:12px}
+.pdf-image-toolbar input[type=range]{width:48px;accent-color:#287db8}
+.pdf-image-toolbar button:last-child{color:#b54b4b}
+@media(max-width:700px){
+  .pdf-image-toolbar{position:fixed;left:8px;top:8px;bottom:auto;max-width:calc(100vw - 16px);gap:2px;padding:3px}
+  .pdf-image-toolbar button,.pdf-image-toolbar select{height:32px;min-width:32px}
+  .pdf-image-toolbar input[type=range]{width:42px}
+}
