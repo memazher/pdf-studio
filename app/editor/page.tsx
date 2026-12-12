@@ -291,7 +291,8 @@ export default function EditorPage() {
       const coverWidth = Math.min(page.getWidth() - boxX, Math.max(selectedPdfText.width + 3, 8));
       const boxHeight = Math.min(page.getHeight() - boxY, Math.max(selectedPdfText.height + 4, 8));
       const availableTextWidth = Math.max(8, page.getWidth() - selectedPdfText.x - 4);
-      let replacementSize = Math.max(5, selectedPdfText.height * 0.82);
+      // Keep the source text's measured size and original baseline/left position.
+      let replacementSize = Math.max(5, selectedPdfText.fontSize || selectedPdfText.height * 0.82);
       while (replacementSize > 5 && font.widthOfTextAtSize(pdfTextDraft, replacementSize) > availableTextWidth) replacementSize -= 0.25;
       if (font.widthOfTextAtSize(pdfTextDraft, replacementSize) > availableTextWidth) {
         throw new Error("This replacement is too long to fit on the remaining page width. Please shorten it.");
