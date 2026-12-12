@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, Download, FileText, MousePointer2, ZoomIn, ZoomOut, Undo2, Redo2,
-  Type, Image as ImageIcon, Search, PenLine, ChevronLeft, ChevronRight
+  Type, Image as ImageIcon, Search, PenLine, ChevronLeft, ChevronRight, FilePlus, ChevronDown
 } from "lucide-react";
 import PdfViewer, { FREE_FONT_OPTIONS, type DetectedPdfFont, type ExtractedTextItem, type PlacedTextBox, type PlacedImage } from "@/components/PdfViewer";
 import fontkit from "@pdf-lib/fontkit";
@@ -29,8 +29,9 @@ export default function EditorPage() {
   const [isExported, setIsExported] = useState(false);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
-  const historyRef = useRef<Array<{ textBoxes: PlacedTextBox[]; images: PlacedImage[] }>>([]);
-  const futureRef = useRef<Array<{ textBoxes: PlacedTextBox[]; images: PlacedImage[] }>>([]);
+  const [showAddPageMenu, setShowAddPageMenu] = useState(false);
+  const historyRef = useRef<Array<{ textBoxes: PlacedTextBox[]; images: PlacedImage[]; pdfBytes: Uint8Array; pageCount: number }>>([]);
+  const futureRef = useRef<Array<{ textBoxes: PlacedTextBox[]; images: PlacedImage[]; pdfBytes: Uint8Array; pageCount: number }>>([]);
   const [isExporting, setIsExporting] = useState(false);
   const [notice, setNotice] = useState("");
   const [placedAt, setPlacedAt] = useState<{ x: number; y: number } | null>(null);
@@ -47,10 +48,10 @@ export default function EditorPage() {
     const currentBoxes = [...textBoxes];
     if (placedAt && activeTextBoxId) {
       const draft: PlacedTextBox = { id: activeTextBoxId, pageNumber, text: newText, x: placedAt.x, y: placedAt.y, width: boxSize.width, height: boxSize.height, fontSize, color: textColor, bold: isBold, italic: isItalic, underline: isUnderline, fontFamily };
-      return { textBoxes: [...currentBoxes.filter((box) => box.id !== activeTextBoxId), draft], images: [...images] };
+      return { textBoxes: [...currentBoxes.filter((box) => box.id !== activeTextBoxId), draft], images: [...images], pdfBytes: new Uint8Array(pdfBytes || []), pageCount };
     }
-    return { textBoxes: currentBoxes, images: [...images] };
-  }, [textBoxes, images, placedAt, activeTextBoxId, pageNumber, newText, boxSize, fontSize, textColor, isBold, isItalic, isUnderline, fontFamily]);
+    return { textBoxes: currentBoxes, images: [...images], pdfBytes: new Uint8Array(pdfBytes || []), pageCount };
+  }, [textBoxes, images, pdfBytes, pageCount, placedAt, activeTextBoxId, pageNumber, newText, boxSize, fontSize, textColor, isBold, isItalic, isUnderline, fontFamily]);
   const pushHistory = useCallback(() => {
     if (isExported) return;
     historyRef.current.push(captureSnapshot());
@@ -59,9 +60,12 @@ export default function EditorPage() {
     setCanUndo(true);
     setCanRedo(false);
   }, [captureSnapshot, isExported]);
-  const restoreSnapshot = useCallback((snapshot: { textBoxes: PlacedTextBox[]; images: PlacedImage[] }) => {
+  const restoreSnapshot = useCallback((snapshot: { textBoxes: PlacedTextBox[]; images: PlacedImage[]; pdfBytes: Uint8Array; pageCount: number }) => {
     setTextBoxes(snapshot.textBoxes);
     setImages(snapshot.images);
+    setPdfBytes(new Uint8Array(snapshot.pdfBytes));
+    setPageCount(snapshot.pageCount);
+    setPageNumber((current) => Math.min(current, snapshot.pageCount));
     setPlacedAt(null); setActiveTextBoxId(null); setNewText("");
     setIsTextEditing(false); setActiveImageId(null);
   }, []);
@@ -139,6 +143,34 @@ export default function EditorPage() {
     if (activeTextBoxId) setTextBoxes((current) => current.filter((box) => box.id !== activeTextBoxId));
     setPlacedAt(null); setNewText(""); setIsTextEditing(false); setActiveTextBoxId(null);
   }, [isExported, activeTextBoxId]);
+  const addBlankPage = useCallback(async (placement: "before" | "after" | "end") => {
+    if (isExported || !pdfBytes) return;
+    try {
+      if (placedAt) finishTextEditing();
+      const pdfDoc = await PDFDocument.load(new Uint8Array(pdfBytes));
+      const currentIndex = Math.max(0, Math.min(pageNumber - 1, pdfDoc.getPageCount() - 1));
+      const referencePage = pdfDoc.getPage(currentIndex);
+      const { width, height } = referencePage.getSize();
+      const insertIndex = placement === "before" ? currentIndex : placement === "after" ? currentIndex + 1 : pdfDoc.getPageCount();
+      pushHistory();
+      pdfDoc.insertPage(insertIndex, [width, height]);
+      const saved = await pdfDoc.save();
+      const nextBytes = new Uint8Array(saved);
+      setPdfBytes(nextBytes);
+      setPageCount(pdfDoc.getPageCount());
+      setPageNumber(insertIndex + 1);
+      setTextBoxes(current => current.map(box => box.pageNumber >= insertIndex + 1 ? { ...box, pageNumber: box.pageNumber + 1 } : box));
+      setImages(current => current.map(item => item.pageNumber >= insertIndex + 1 ? { ...item, pageNumber: item.pageNumber + 1 } : item));
+      setActiveImageId(null);
+      setPlacedAt(null);
+      setActiveTextBoxId(null);
+      setIsTextEditing(false);
+      setShowAddPageMenu(false);
+      setNotice("Blank page added.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not add a blank page.");
+    }
+  }, [isExported, pdfBytes, placedAt, finishTextEditing, pageNumber, pushHistory]);
   const handlePageCount = useCallback((count: number) => setPageCount(count), []);
   const handleTextItems = useCallback((_items: ExtractedTextItem[]) => { void _items; }, []);
   const handleFontAnalysis = useCallback((fonts: DetectedPdfFont[]) => setDetectedFonts(fonts), []);
@@ -274,6 +306,15 @@ export default function EditorPage() {
         <button className="tool-active"><MousePointer2 size={16} /> Select</button>
         <button className="tool-active" onClick={createTextBox} disabled={isExported} title="Create a floating text box"><Type size={16} /> Add text</button>
         <button onClick={() => imageInputRef.current?.click()} disabled={isExported} title="Add an image"><ImageIcon size={16} /> Image</button>
+        <div className="add-page-control">
+          <button className="add-page-button" onClick={() => setShowAddPageMenu(value => !value)} disabled={isExported} aria-expanded={showAddPageMenu} aria-haspopup="menu" title="Add a blank page"><FilePlus size={16} /> Add Page <ChevronDown size={14} /></button>
+          {showAddPageMenu && <div className="add-page-menu" role="menu" aria-label="Blank page placement">
+            <strong>Insert blank page</strong>
+            <button role="menuitem" onClick={() => void addBlankPage("before")}><ChevronLeft size={16} /> Before current page</button>
+            <button role="menuitem" onClick={() => void addBlankPage("after")}><ChevronRight size={16} /> After current page</button>
+            <button role="menuitem" onClick={() => void addBlankPage("end")}><FilePlus size={16} /> At end of document</button>
+          </div>}
+        </div>
         <button onClick={undo} disabled={isExported || !canUndo} title="Undo (Ctrl+Z)" aria-label="Undo"><Undo2 size={16} /> Undo</button>
         <button onClick={redo} disabled={isExported || !canRedo} title="Redo (Ctrl+Y)" aria-label="Redo"><Redo2 size={16} /> Redo</button>
         <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={event => { const file = event.target.files?.[0]; if (file) void addImageFile(file); event.currentTarget.value = ""; }} />
