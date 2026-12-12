@@ -789,3 +789,11 @@
  .add-page-menu-backdrop .add-page-menu button { min-height:40px; font-size:12px; }
  .add-page-menu-backdrop .add-page-menu button.add-page-cancel { display:none; }
 }
+
+/* Delete current PDF page control */
+.delete-page-button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:34px; padding:6px 10px; border:1px solid #f0d6d6; border-radius:8px; color:#a33f3f; background:#fff8f8; font-size:12px; cursor:pointer; }
+.delete-page-button:disabled { opacity:.4; cursor:not-allowed; }
+@media(max-width:700px) {
+  .document-navigation { flex-wrap:wrap; gap:8px; }
+  .delete-page-button { min-height:40px; padding:7px 10px; font-size:12px; }
+}
