@@ -30,6 +30,8 @@ export const FREE_FONT_OPTIONS = [
 export type DetectedPdfFont = { id: string; name: string; count: number; pages: number[]; fontData?: Uint8Array };
 
 
+export type PlacedImage = { id: string; pageNumber: number; dataUrl: string; mimeType: string; x: number; y: number; width: number; height: number; cropX: number; cropY: number; cropWidth: number; cropHeight: number; filter: "none" | "grayscale" | "bw" | "sepia" | "vivid" };
+
 export type PlacedTextBox = {
   id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number;
   fontSize: number; color: string; bold: boolean; italic: boolean; underline: boolean; fontFamily: string;
@@ -47,6 +49,12 @@ export type ExtractedTextItem = {
 
 type Props = {
   pdfData: Uint8Array;
+  images: PlacedImage[];
+  activeImageId: string | null;
+  onSelectImage: (id: string) => void;
+  onUpdateImage: (id: string, patch: Partial<PlacedImage>) => void;
+  onDoneImage: () => void;
+  onDeleteImage: () => void;
   onPageCount: (count: number) => void;
   onTextItems: (items: ExtractedTextItem[]) => void;
   onFontAnalysis: (fonts: DetectedPdfFont[]) => void;
@@ -81,9 +89,15 @@ type Props = {
   locked: boolean;
 };
 
-function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, textBoxes = [], activeTextBoxId = null, onSelectTextBox, locked = false, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onFontFamilyChange, detectedFonts = [], onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize = { width: 220, height: 64 }, placedTextSize = 16, placedTextColor = "#222222", isBold = false, isItalic = false, isUnderline = false, isTextEditing = true, fontFamily = "Helvetica" }: {
+function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, images = [], activeImageId = null, onSelectImage, onUpdateImage, onDoneImage, onDeleteImage, textBoxes = [], activeTextBoxId = null, onSelectTextBox, locked = false, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, onFontFamilyChange, detectedFonts = [], onBoldChange, onItalicChange, onUnderlineChange, onDoneEditing, onDeleteText, onEditText, placedText, placedAt, boxSize = { width: 220, height: 64 }, placedTextSize = 16, placedTextColor = "#222222", isBold = false, isItalic = false, isUnderline = false, isTextEditing = true, fontFamily = "Helvetica" }: {
   pdf: PDFDocumentProxy;
   pageNumber: number;
+  images?: PlacedImage[];
+  activeImageId?: string | null;
+  onSelectImage?: (id: string) => void;
+  onUpdateImage?: (id: string, patch: Partial<PlacedImage>) => void;
+  onDoneImage?: () => void;
+  onDeleteImage?: () => void;
   textBoxes?: PlacedTextBox[];
   activeTextBoxId?: string | null;
   onSelectTextBox?: (box: PlacedTextBox) => void;
@@ -125,6 +139,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, textBoxes = [], 
   const renderedTextSize = placedTextSize * displayScale;
   const mobileTextScale = Math.max(0.25, renderedTextSize / 16);
   const dragRef = useRef<{ x: number; y: number; startX: number; startY: number; mode: "move" | "resize" } | null>(null);
+  const imageDragRef = useRef<{ id: string; x: number; y: number; startX: number; startY: number } | null>(null);
 
   useEffect(() => {
     if (!fontFamily.startsWith("free:")) return;
@@ -226,6 +241,22 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, textBoxes = [], 
     onPlaceText({ x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) });
   }}>
     <canvas ref={canvasRef} />
+    {!thumbnail && pageDimensions.width > 0 && images.filter(image => image.pageNumber === pageNumber).map(image => {
+      const active = image.id === activeImageId;
+      const filterCss = ({ none: "none", grayscale: "grayscale(1)", bw: "grayscale(1) contrast(2)", sepia: "sepia(1)", vivid: "saturate(1.8)" } as const)[image.filter];
+      return <div key={image.id} className={`pdf-image-object ${active ? "active" : ""}`} style={{ left: `${image.x / pageDimensions.width * 100}%`, bottom: `${image.y / pageDimensions.height * 100}%`, width: `${image.width / pageDimensions.width * 100}%`, height: `${image.height / pageDimensions.height * 100}%` }} onPointerDown={event => { if (locked) return; event.stopPropagation(); onSelectImage?.(image.id); if ((event.target as Element).closest(".pdf-image-toolbar")) return; imageDragRef.current = { id: image.id, x: image.x, y: image.y, startX: event.clientX, startY: event.clientY }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={event => { const drag = imageDragRef.current; if (!drag || drag.id !== image.id || !pageDimensions.width) return; const rect = canvasWrapRef.current?.getBoundingClientRect(); if (!rect) return; onUpdateImage?.(image.id, { x: Math.max(0, Math.min(pageDimensions.width - image.width, drag.x + (event.clientX - drag.startX) * pageDimensions.width / rect.width)), y: Math.max(0, Math.min(pageDimensions.height - image.height, drag.y - (event.clientY - drag.startY) * pageDimensions.height / rect.height)) }); }} onPointerUp={() => { imageDragRef.current = null; }} onPointerCancel={() => { imageDragRef.current = null; }}>
+        <div className={`pdf-image-crop-view ${active && window.innerWidth <= 700 ? "mobile-crop-zoom" : ""}`} style={{ clipPath: `inset(${image.cropY * 100}% ${(1-image.cropX-image.cropWidth) * 100}% ${(1-image.cropY-image.cropHeight) * 100}% ${image.cropX * 100}%)` }}><img src={image.dataUrl} alt="Added to PDF" draggable={false} style={{ filter: filterCss, width: `${100 / image.cropWidth}%`, height: `${100 / image.cropHeight}%`, left: `${-image.cropX / image.cropWidth * 100}%`, top: `${-image.cropY / image.cropHeight * 100}%` }} /></div>
+        {active && !locked && <div className="pdf-image-toolbar" onPointerDown={event => event.stopPropagation()}>
+          <button title="Reset crop" aria-label="Reset crop" onClick={() => onUpdateImage?.(image.id, { cropX: 0, cropY: 0, cropWidth: 1, cropHeight: 1 })}>✂</button>
+          <label title="Crop left">↔<input aria-label="Crop left" type="range" min="0" max={Math.max(0, 100 - image.cropWidth * 100)} value={image.cropX * 100} onChange={e => onUpdateImage?.(image.id, { cropX: Number(e.target.value)/100 })} /></label>
+          <label title="Crop top">↕<input aria-label="Crop top" type="range" min="0" max={Math.max(0, 100 - image.cropHeight * 100)} value={image.cropY * 100} onChange={e => onUpdateImage?.(image.id, { cropY: Number(e.target.value)/100 })} /></label>
+          <label title="Crop width">↔<input aria-label="Crop width" type="range" min="10" max={100-image.cropX*100} value={image.cropWidth*100} onChange={e => onUpdateImage?.(image.id, { cropWidth: Number(e.target.value)/100 })} /></label>
+          <label title="Crop height">↕<input aria-label="Crop height" type="range" min="10" max={100-image.cropY*100} value={image.cropHeight*100} onChange={e => onUpdateImage?.(image.id, { cropHeight: Number(e.target.value)/100 })} /></label>
+          <select aria-label="Image colour filter" value={image.filter} onChange={e => onUpdateImage?.(image.id, { filter: e.target.value as PlacedImage["filter"] })}><option value="none">◉</option><option value="grayscale">Gray</option><option value="bw">B/W</option><option value="sepia">Sepia</option><option value="vivid">Color+</option></select>
+          <button title="Done" aria-label="Done" onClick={onDoneImage}>✓</button><button title="Delete" aria-label="Delete image" onClick={onDeleteImage}>⌫</button>
+        </div>}
+      </div>;
+    })}
     {!thumbnail && pageDimensions.width > 0 && textBoxes.filter((box) => box.pageNumber === pageNumber && box.id !== activeTextBoxId).map((box) => <div key={box.id} className="pdf-placed-text pdf-saved-textbox" style={{ left: `${(box.x / pageDimensions.width) * 100}%`, bottom: `${(box.y / pageDimensions.height) * 100}%`, width: `${(box.width / pageDimensions.width) * 100}%`, height: `${(box.height / pageDimensions.height) * 100}%` }}><div className="pdf-floating-textbox-preview pdf-placed-text-content" onClick={(event) => { event.stopPropagation(); if (!locked) onSelectTextBox?.(box); }} title={locked ? "Exported text" : "Click to edit this text"} style={{ fontFamily: box.fontFamily.startsWith("free:") ? `"${FREE_FONT_OPTIONS.find((font) => font.id === box.fontFamily.slice(5))?.name || "Arial"}", Arial, sans-serif` : box.fontFamily === "TimesRoman" ? "Times New Roman, Times, serif" : box.fontFamily === "Courier" ? "Courier New, Courier, monospace" : "Arial, Helvetica, sans-serif", fontSize: `${box.fontSize * displayScale}px`, color: box.color, fontWeight: box.bold ? 700 : 400, fontStyle: box.italic ? "italic" : "normal", textDecoration: box.underline ? "underline" : "none", cursor: locked ? "default" : "text" }}>{box.text}</div></div>)}
     {!thumbnail && placedAt && pageDimensions.width > 0 && <div className={isTextEditing ? "pdf-floating-textbox" : "pdf-placed-text"} style={{ left: `${(placedAt.x / pageDimensions.width) * 100}%`, bottom: `${(placedAt.y / pageDimensions.height) * 100}%`, width: `${(boxSize.width / pageDimensions.width) * 100}%`, height: `${(boxSize.height / pageDimensions.height) * 100}%` }}>
       {isTextEditing && <div ref={toolbarRef} className="pdf-floating-textbox-bar" role="toolbar" aria-label="Text formatting" style={toolbarPosition ? { position: "fixed", left: `${toolbarPosition.left}px`, top: `${toolbarPosition.top}px`, right: "auto", bottom: "auto" } : undefined}>
@@ -348,7 +379,7 @@ export default function PdfViewer({ textBoxes, activeTextBoxId, onSelectTextBox,
   if (loading) return <div className="pdf-state">Loading PDF pages…</div>;
   if (error) return <div className="pdf-state pdf-state-error"><strong>Could not render this PDF</strong><span>{error}</span><small>Try another PDF or check that the file is not damaged or password-protected.</small></div>;
   if (!pdf) return null;
-  return <PdfCanvas pdf={pdf} textBoxes={textBoxes} activeTextBoxId={activeTextBoxId} onSelectTextBox={onSelectTextBox} locked={locked} pageNumber={pageNumber} scale={scale} onPlaceText={onPlaceText} onResizeText={onResizeText} onTextChange={onTextChange} onTextSizeChange={onTextSizeChange} onTextColorChange={onTextColorChange} fontFamily={fontFamily} onFontFamilyChange={onFontFamilyChange} detectedFonts={detectedFonts} onBoldChange={onBoldChange} onItalicChange={onItalicChange} onUnderlineChange={onUnderlineChange} onDoneEditing={onDoneEditing} onDeleteText={onDeleteText} onEditText={onEditText} placedText={placedText} placedAt={placedAt} boxSize={boxSize} placedTextSize={placedTextSize} placedTextColor={placedTextColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} />;
+  return <PdfCanvas pdf={pdf} images={images} activeImageId={activeImageId} onSelectImage={onSelectImage} onUpdateImage={onUpdateImage} onDoneImage={onDoneImage} onDeleteImage={onDeleteImage} textBoxes={textBoxes} activeTextBoxId={activeTextBoxId} onSelectTextBox={onSelectTextBox} locked={locked} pageNumber={pageNumber} scale={scale} onPlaceText={onPlaceText} onResizeText={onResizeText} onTextChange={onTextChange} onTextSizeChange={onTextSizeChange} onTextColorChange={onTextColorChange} fontFamily={fontFamily} onFontFamilyChange={onFontFamilyChange} detectedFonts={detectedFonts} onBoldChange={onBoldChange} onItalicChange={onItalicChange} onUnderlineChange={onUnderlineChange} onDoneEditing={onDoneEditing} onDeleteText={onDeleteText} onEditText={onEditText} placedText={placedText} placedAt={placedAt} boxSize={boxSize} placedTextSize={placedTextSize} placedTextColor={placedTextColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} />;
 }
 
 export function PdfThumbnail({ pdf, pageNumber, active, onClick }: {
