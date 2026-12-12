@@ -462,3 +462,59 @@ export function PdfThumbnail({ pdf, pageNumber, active, onClick }: {
 }) {
   return <button className={`pdf-thumbnail ${active ? "active" : ""}`} onClick={onClick}><PdfCanvas pdf={pdf} pageNumber={pageNumber} scale={1} thumbnail /><span>{pageNumber}</span></button>;
 }
+
+export function PageOrganizer({ pdfData, pageCount, currentPage, onClose, onGoToPage, onReorder, onRotate, onDuplicate, onDelete }: {
+  pdfData: Uint8Array; pageCount: number; currentPage: number; onClose: () => void;
+  onGoToPage: (page: number) => void; onReorder: (order: number[]) => void;
+  onRotate: (pages: number[]) => void; onDuplicate: (pages: number[]) => void; onDelete: (pages: number[]) => void;
+}) {
+  const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
+  const [view, setView] = useState<"grid" | "list">("grid");
+  const [selected, setSelected] = useState<number[]>([]);
+  const [order, setOrder] = useState<number[]>([]);
+  const [dragged, setDragged] = useState<number | null>(null);
+  useEffect(() => {
+    let cancelled = false; let task: { promise: Promise<PDFDocumentProxy>; destroy: () => Promise<void> } | undefined;
+    async function load() {
+      try {
+        const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+        pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
+        task = pdfjs.getDocument({ data: new Uint8Array(pdfData) });
+        const doc = await task.promise; if (!cancelled) { setPdf(doc); setOrder(Array.from({ length: doc.numPages }, (_, i) => i + 1)); } else await doc.destroy();
+      } catch { if (!cancelled) setPdf(null); }
+    }
+    void load(); return () => { cancelled = true; if (task) void task.destroy(); };
+  }, [pdfData]);
+  const toggle = (n: number) => setSelected(items => items.includes(n) ? items.filter(x => x !== n) : [...items, n]);
+  const move = (target: number) => {
+    if (dragged === null || dragged === target) return;
+    const moving = selected.includes(dragged) ? selected : [dragged];
+    const next = order.filter(n => !moving.includes(n));
+    const targetIndex = next.indexOf(target);
+    next.splice(Math.max(0, targetIndex), 0, ...order.filter(n => moving.includes(n)));
+    setOrder(next); setDragged(null);
+  };
+  const applyOrder = () => { onReorder(order); onClose(); };
+  const pages = order.length ? order : Array.from({ length: pageCount }, (_, i) => i + 1);
+  return <div className="page-organizer-backdrop" onClick={onClose}>
+    <section className="page-organizer" role="dialog" aria-modal="true" aria-label="Organize PDF pages" onClick={e => e.stopPropagation()}>
+      <header className="page-organizer-header"><div><h2>Organize Pages</h2><span>{pageCount} pages · {selected.length} selected</span></div><button onClick={onClose} aria-label="Close organizer">✕</button></header>
+      <div className="page-organizer-actions">
+        <div className="page-organizer-views"><button className={view === "grid" ? "active" : ""} onClick={() => setView("grid")}>▦ Grid</button><button className={view === "list" ? "active" : ""} onClick={() => setView("list")}>☷ List</button></div>
+        <button onClick={() => setSelected(selected.length === pages.length ? [] : [...pages])}>{selected.length === pages.length ? "Clear selection" : "Select all"}</button>
+        <button disabled={!selected.length} onClick={() => onRotate(selected)}>↻ Rotate</button>
+        <button disabled={!selected.length} onClick={() => onDuplicate(selected)}>▣ Duplicate</button>
+        <button disabled={!selected.length || selected.length >= pageCount} onClick={() => onDelete(selected)}>⌫ Delete</button>
+      </div>
+      <p className="page-organizer-hint">Drag pages to reorder. Select multiple pages using the checkboxes.</p>
+      <div className={`page-organizer-pages ${view}`}>
+        {pages.map((n, index) => <article key={`${n}-${index}`} className={`page-organizer-card ${selected.includes(n) ? "selected" : ""} ${currentPage === n ? "current" : ""}`} draggable onDragStart={() => { setDragged(n); if (!selected.includes(n)) setSelected([n]); }} onDragOver={e => e.preventDefault()} onDrop={() => move(n)} onClick={() => toggle(n)}>
+          <label onClick={e => e.stopPropagation()}><input type="checkbox" checked={selected.includes(n)} onChange={() => toggle(n)} /><span>Page {n}</span></label>
+          <button className="page-organizer-preview" onClick={e => { e.stopPropagation(); onGoToPage(n); }} title={`Go to page ${n}`}>{pdf ? <PdfThumbnail pdf={pdf} pageNumber={n} active={currentPage === n} onClick={() => onGoToPage(n)} /> : <span className="page-organizer-loading">Loading…</span>}</button>
+          <small>Position {index + 1}</small>
+        </article>)}
+      </div>
+      <footer className="page-organizer-footer"><span>Changes are applied when you click Save order.</span><button className="page-organizer-cancel" onClick={onClose}>Cancel</button><button className="page-organizer-save" onClick={applyOrder} disabled={pages.every((n,i) => n === i + 1)}>Save order</button></footer>
+    </section>
+  </div>;
+}
