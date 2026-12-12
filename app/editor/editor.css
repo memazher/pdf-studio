@@ -602,3 +602,46 @@
 @media (max-width: 700px) {
   .pdf-floating-textbox-preview { position: relative; top: 1px; }
 }
+
+
+/* Make the desktop font-size value readable and prevent flex compression. */
+@media (min-width: 701px) {
+  .pdf-floating-textbox-bar .pdf-font-size-control {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    min-width: 84px;
+    gap: 3px;
+    white-space: nowrap;
+  }
+  .pdf-floating-textbox-bar .pdf-font-size-control input[type="number"] {
+    display: block;
+    flex: 0 0 40px;
+    box-sizing: border-box;
+    width: 40px;
+    min-width: 40px;
+    max-width: 40px;
+    height: 30px;
+    min-height: 30px;
+    padding: 2px 3px;
+    border: 1px solid #9bb9a8;
+    border-radius: 5px;
+    background: #fff;
+    color: #18382b;
+    font-family: Arial, sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    opacity: 1;
+    visibility: visible;
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+  .pdf-floating-textbox-bar .pdf-font-size-control input[type="number"]::-webkit-inner-spin-button,
+  .pdf-floating-textbox-bar .pdf-font-size-control input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+}
