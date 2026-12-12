@@ -9,7 +9,7 @@ import {
 import PdfViewer, { FREE_FONT_OPTIONS, type DetectedPdfFont, type ExtractedTextItem, type PlacedTextBox } from "@/components/PdfViewer";
 import fontkit from "@pdf-lib/fontkit";
 import { loadCurrentPdf } from "@/lib/pdf-storage";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import "./editor.css";
 
 export default function EditorPage() {
@@ -68,7 +68,7 @@ export default function EditorPage() {
     setPlacedAt(null); setNewText(""); setIsTextEditing(false); setActiveTextBoxId(null);
   }, [isExported, activeTextBoxId]);
   const handlePageCount = useCallback((count: number) => setPageCount(count), []);
-  const handleTextItems = useCallback((_items: ExtractedTextItem[]) => {}, []);
+  const handleTextItems = useCallback((_items: ExtractedTextItem[]) => { void _items; }, []);
   const handleFontAnalysis = useCallback((fonts: DetectedPdfFont[]) => setDetectedFonts(fonts), []);
 
   useEffect(() => {
@@ -104,7 +104,7 @@ export default function EditorPage() {
       const pdfDoc = await PDFDocument.load(new Uint8Array(pdfBytes));
       const boxesToExport = [...textBoxes.filter((box) => box.id !== activeTextBoxId)];
       if (placedAt && activeTextBoxId) boxesToExport.push({ id: activeTextBoxId, pageNumber, text: newText, x: placedAt.x, y: placedAt.y, width: boxSize.width, height: boxSize.height, fontSize, color: textColor, bold: isBold, italic: isItalic, underline: isUnderline, fontFamily });
-      const fontCache = new Map<string, any>();
+      const fontCache = new Map<string, PDFFont>();
       for (const box of boxesToExport) {
         if (!box.text.trim()) continue;
         const page = pdfDoc.getPage(box.pageNumber - 1);
