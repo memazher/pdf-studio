@@ -30,12 +30,15 @@ export default function EditorPage() {
   const [isBold, setIsBold] = useState(false);
   const [isItalic, setIsItalic] = useState(false);
   const [isUnderline, setIsUnderline] = useState(false);
+  const [fontFamily, setFontFamily] = useState("Helvetica");
+  const [detectedFonts, setDetectedFonts] = useState<Array<{ name: string; count: number; pages: number[] }>>([]);
   const handlePlaceText = useCallback((point: { x: number; y: number }) => setPlacedAt(point), []);
   const handleResizeText = useCallback((size: { width: number; height: number }) => setBoxSize(size), []);
   const createTextBox = useCallback(() => { setPlacedAt({ x: 72, y: 640 }); setNewText((current) => current || ""); setIsTextEditing(true); }, []);
   const deleteTextBox = useCallback(() => { setPlacedAt(null); setNewText(""); setIsTextEditing(false); }, []);
   const handlePageCount = useCallback((count: number) => setPageCount(count), []);
   const handleTextItems = useCallback((_items: ExtractedTextItem[]) => {}, []);
+  const handleFontAnalysis = useCallback((fonts: Array<{ name: string; count: number; pages: number[] }>) => setDetectedFonts(fonts), []);
 
   useEffect(() => {
     setPlacedAt(null);
@@ -74,7 +77,12 @@ export default function EditorPage() {
       const pdfDoc = await PDFDocument.load(new Uint8Array(pdfBytes));
       if (newText.trim() && placedAt) {
         const page = pdfDoc.getPage(pageNumber - 1);
-        const fontName = isBold && isItalic ? StandardFonts.HelveticaBoldOblique : isBold ? StandardFonts.HelveticaBold : isItalic ? StandardFonts.HelveticaOblique : StandardFonts.Helvetica;
+        const fontBase = fontFamily === "TimesRoman" ? "TimesRoman" : fontFamily === "Courier" ? "Courier" : "Helvetica";
+        const fontName = fontBase === "TimesRoman"
+          ? (isBold && isItalic ? StandardFonts.TimesRomanBoldItalic : isBold ? StandardFonts.TimesRomanBold : isItalic ? StandardFonts.TimesRomanItalic : StandardFonts.TimesRoman)
+          : fontBase === "Courier"
+            ? (isBold && isItalic ? StandardFonts.CourierBoldOblique : isBold ? StandardFonts.CourierBold : isItalic ? StandardFonts.CourierOblique : StandardFonts.Courier)
+            : (isBold && isItalic ? StandardFonts.HelveticaBoldOblique : isBold ? StandardFonts.HelveticaBold : isItalic ? StandardFonts.HelveticaOblique : StandardFonts.Helvetica);
         const font = await pdfDoc.embedFont(fontName);
         const hex = textColor.replace("#", "");
         const red = parseInt(hex.slice(0, 2), 16) / 255;
@@ -147,7 +155,7 @@ export default function EditorPage() {
             <span>Page <strong>{pageNumber}</strong> of {pageCount || "…"}</span>
             <button className="icon-button" onClick={() => setPageNumber((p) => Math.min(pageCount, p + 1))} disabled={!pageCount || pageNumber >= pageCount} aria-label="Next page"><ChevronRight size={17} /></button>
           </div>
-          <div className="pdf-canvas-stage"><PdfViewer pdfData={pdfBytes} onPageCount={handlePageCount} onTextItems={handleTextItems} pageNumber={pageNumber} scale={scale} onPlaceText={handlePlaceText} onResizeText={handleResizeText} onTextChange={setNewText} onTextSizeChange={setFontSize} onTextColorChange={setTextColor} onBoldChange={setIsBold} onItalicChange={setIsItalic} onUnderlineChange={setIsUnderline} onDoneEditing={() => setIsTextEditing(false)} onDeleteText={deleteTextBox} onEditText={() => setIsTextEditing(true)} placedText={newText} placedAt={placedAt} boxSize={boxSize} placedTextSize={fontSize} placedTextColor={textColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} /></div>
+          <div className="font-analysis-panel"><div><strong>Fonts found in this PDF</strong><span>{detectedFonts.length ? `${detectedFonts.length} font families · whole document` : "Scanning document fonts…"}</span></div>{detectedFonts.length ? <div className="font-analysis-list">{detectedFonts.slice(0, 8).map((font) => <span key={font.name} title={`Used ${font.count} times on pages ${font.pages.join(", ")}`}>{font.name} <small>×{font.count}</small></span>)}</div> : null}<small>Detected fonts are for reference. Floating text uses the selectable embedded-safe font families below.</small></div><div className="pdf-canvas-stage"><PdfViewer pdfData={pdfBytes} onPageCount={handlePageCount} onTextItems={handleTextItems} onFontAnalysis={handleFontAnalysis} pageNumber={pageNumber} scale={scale} onPlaceText={handlePlaceText} onResizeText={handleResizeText} onTextChange={setNewText} onTextSizeChange={setFontSize} onTextColorChange={setTextColor} fontFamily={fontFamily} onFontFamilyChange={setFontFamily} onBoldChange={setIsBold} onItalicChange={setIsItalic} onUnderlineChange={setIsUnderline} onDoneEditing={() => setIsTextEditing(false)} onDeleteText={deleteTextBox} onEditText={() => setIsTextEditing(true)} placedText={newText} placedAt={placedAt} boxSize={boxSize} placedTextSize={fontSize} placedTextColor={textColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} /></div>
         </div>
         
       </section>
