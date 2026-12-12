@@ -416,3 +416,42 @@
     gap: 5px;
   }
 }
+
+
+/* Always-visible page zoom controls on narrow screens */
+.mobile-zoom-controls {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+@media (max-width: 700px) {
+  .document-navigation {
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  .mobile-zoom-controls {
+    display: inline-flex;
+    flex: 0 0 auto;
+  }
+  .mobile-zoom-controls .icon-button {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 6px;
+  }
+  .mobile-zoom-controls .zoom-label {
+    min-width: 42px;
+    font-size: 11px;
+  }
+  .pdf-floating-textbox-input {
+    box-sizing: border-box;
+  }
+}
+@media (max-width: 380px) {
+  .document-navigation { gap: 5px; font-size: 11px; }
+  .mobile-zoom-controls { gap: 2px; }
+  .mobile-zoom-controls .icon-button { width: 32px; min-width: 32px; }
+}
