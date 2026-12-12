@@ -22,6 +22,8 @@ type Props = {
   onPlaceText: (point: { x: number; y: number }) => void;
   onResizeText: (size: { width: number; height: number }) => void;
   onTextChange: (value: string) => void;
+  onTextSizeChange: (value: number) => void;
+  onTextColorChange: (value: string) => void;
   placedText: string;
   placedAt: { x: number; y: number } | null;
   boxSize: { width: number; height: number };
@@ -29,7 +31,7 @@ type Props = {
   placedTextColor: string;
 };
 
-function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onResizeText, onTextChange, placedText, placedAt, boxSize = { width: 220, height: 64 }, placedTextSize = 16, placedTextColor = "#222222" }: {
+function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, placedText, placedAt, boxSize = { width: 220, height: 64 }, placedTextSize = 16, placedTextColor = "#222222" }: {
   pdf: PDFDocumentProxy;
   pageNumber: number;
   scale: number;
@@ -37,6 +39,8 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
   onPlaceText?: (point: { x: number; y: number }) => void;
   onResizeText?: (size: { width: number; height: number }) => void;
   onTextChange?: (value: string) => void;
+  onTextSizeChange?: (value: number) => void;
+  onTextColorChange?: (value: string) => void;
   placedText?: string;
   placedAt?: { x: number; y: number } | null;
   boxSize?: { width: number; height: number };
@@ -97,15 +101,15 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, onPlaceText, onR
   }}>
     <canvas ref={canvasRef} />
     {!thumbnail && placedAt && pageDimensions.width > 0 && <div className="pdf-floating-textbox" style={{ left: `${(placedAt.x / pageDimensions.width) * 100}%`, bottom: `${(placedAt.y / pageDimensions.height) * 100}%`, width: `${(boxSize.width / pageDimensions.width) * 100}%`, height: `${(boxSize.height / pageDimensions.height) * 100}%` }}>
-      <div className="pdf-floating-textbox-bar" onPointerDown={(event) => { event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId); dragRef.current = { x: placedAt.x, y: placedAt.y, startX: event.clientX, startY: event.clientY, mode: "move" }; }}>Text box <span>Drag to move</span></div>
-      <textarea className="pdf-floating-textbox-input" value={placedText || ""} onChange={(event) => onTextChange?.(event.target.value)} placeholder="Type here…" style={{ fontSize: `${placedTextSize * displayScale}px`, "--pdf-text-color": placedTextColor } as React.CSSProperties} aria-label="Text box content" />
+      <div className="pdf-floating-textbox-bar"><span className="pdf-floating-drag-handle" onPointerDown={(event) => { event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId); dragRef.current = { x: placedAt.x, y: placedAt.y, startX: event.clientX, startY: event.clientY, mode: "move" }; }} title="Drag to move">⠿ Move</span><label>Size <input aria-label="Floating text font size" type="number" min="6" max="96" value={placedTextSize} onPointerDown={(event) => event.stopPropagation()} onChange={(event) => onTextSizeChange?.(Math.min(96, Math.max(6, Number(event.target.value) || 6)))} /></label><label>Colour <input aria-label="Floating text colour" type="color" value={placedTextColor} onPointerDown={(event) => event.stopPropagation()} onChange={(event) => onTextColorChange?.(event.target.value)} /></label></div>
+      <textarea className="pdf-floating-textbox-input" value={placedText || ""} onChange={(event) => onTextChange?.(event.target.value)} placeholder="Type here…" style={{ fontSize: `${placedTextSize * displayScale}px`, color: placedTextColor, WebkitTextFillColor: placedTextColor }} aria-label="Text box content" />
       <div className="pdf-floating-resize" onPointerDown={(event) => { event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId); dragRef.current = { x: boxSize.width, y: boxSize.height, startX: event.clientX, startY: event.clientY, mode: "resize" }; }} />
     </div>}
     {error && <span className="pdf-render-error">{error}</span>}
   </div>;
 }
 
-export default function PdfViewer({ fileUrl, onPageCount, onTextItems, pageNumber, scale, onPlaceText, onResizeText, onTextChange, placedText, placedAt, boxSize, placedTextSize, placedTextColor }: Props) {
+export default function PdfViewer({ fileUrl, onPageCount, onTextItems, pageNumber, scale, onPlaceText, onResizeText, onTextChange, onTextSizeChange, onTextColorChange, placedText, placedAt, boxSize, placedTextSize, placedTextColor }: Props) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -168,7 +172,7 @@ export default function PdfViewer({ fileUrl, onPageCount, onTextItems, pageNumbe
   if (loading) return <div className="pdf-state">Loading PDF pages…</div>;
   if (error) return <div className="pdf-state pdf-state-error"><strong>Could not render this PDF</strong><span>{error}</span><small>Try another PDF or check that the file is not damaged or password-protected.</small></div>;
   if (!pdf) return null;
-  return <PdfCanvas pdf={pdf} pageNumber={pageNumber} scale={scale} onPlaceText={onPlaceText} onResizeText={onResizeText} onTextChange={onTextChange} placedText={placedText} placedAt={placedAt} boxSize={boxSize} placedTextSize={placedTextSize} placedTextColor={placedTextColor} />;
+  return <PdfCanvas pdf={pdf} pageNumber={pageNumber} scale={scale} onPlaceText={onPlaceText} onResizeText={onResizeText} onTextChange={onTextChange} onTextSizeChange={onTextSizeChange} onTextColorChange={onTextColorChange} placedText={placedText} placedAt={placedAt} boxSize={boxSize} placedTextSize={placedTextSize} placedTextColor={placedTextColor} />;
 }
 
 export function PdfThumbnail({ pdf, pageNumber, active, onClick }: {
