@@ -774,3 +774,18 @@
   .add-page-menu strong { padding:4px 8px 10px; font-size:14px; }
   .editor-toolbar .add-page-menu button { min-height:48px; font-size:14px; }
 }
+
+
+/* Portal-based Add Page menu: escapes the horizontally scrolling mobile toolbar */
+.add-page-menu-backdrop { position:fixed; inset:0; z-index:10000; display:flex; align-items:flex-end; justify-content:center; padding:12px; background:rgba(15,25,20,.28); }
+.add-page-menu-backdrop .add-page-menu { position:relative; inset:auto; width:min(100%,420px); padding:14px; border:1px solid #dce8df; border-radius:16px; background:#fff; box-shadow:0 10px 40px #17221f45; }
+.add-page-menu-backdrop .add-page-menu strong { padding:4px 8px 10px; font-size:14px; }
+.add-page-menu-backdrop .add-page-menu button { display:flex; width:100%; min-height:50px; align-items:center; justify-content:flex-start; gap:10px; padding:10px; border:0; border-radius:8px; color:#40534a; background:#f7faf8; text-align:left; font-size:14px; }
+.add-page-menu-backdrop .add-page-menu button.add-page-cancel { justify-content:center; margin-top:5px; color:#66756d; background:#fff; border:1px solid #e1e8e3; }
+@media(min-width:701px) {
+ .add-page-menu-backdrop { align-items:flex-start; justify-content:flex-start; padding:0; background:transparent; pointer-events:none; }
+ .add-page-menu-backdrop .add-page-menu { position:fixed; top:135px; left:220px; width:240px; pointer-events:auto; border-radius:10px; padding:10px; box-shadow:0 8px 28px #17221f24; }
+ .add-page-menu-backdrop .add-page-menu strong { font-size:12px; }
+ .add-page-menu-backdrop .add-page-menu button { min-height:40px; font-size:12px; }
+ .add-page-menu-backdrop .add-page-menu button.add-page-cancel { display:none; }
+}
