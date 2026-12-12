@@ -473,6 +473,10 @@ export function PageOrganizer({ pdfData, pageCount, currentPage, onClose, onGoTo
   const [selected, setSelected] = useState<number[]>([]);
   const [order, setOrder] = useState<number[]>([]);
   const [dragged, setDragged] = useState<number | null>(null);
+  const draggedRef = useRef<number | null>(null);
+  const orderRef = useRef<number[]>([]);
+  const selectedRef = useRef<number[]>([]);
+  const setDrag = (value: number | null) => { draggedRef.current = value; setDragged(value); };
   useEffect(() => {
     let cancelled = false; let task: { promise: Promise<PDFDocumentProxy>; destroy: () => Promise<void> } | undefined;
     async function load() {
@@ -480,19 +484,24 @@ export function PageOrganizer({ pdfData, pageCount, currentPage, onClose, onGoTo
         const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
         pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
         task = pdfjs.getDocument({ data: new Uint8Array(pdfData) });
-        const doc = await task.promise; if (!cancelled) { setPdf(doc); setOrder(Array.from({ length: doc.numPages }, (_, i) => i + 1)); } else await doc.destroy();
+        const doc = await task.promise; if (!cancelled) { setPdf(doc); const initialOrder = Array.from({ length: doc.numPages }, (_, i) => i + 1); orderRef.current = initialOrder; setOrder(initialOrder); } else await doc.destroy();
       } catch { if (!cancelled) setPdf(null); }
     }
     void load(); return () => { cancelled = true; if (task) void task.destroy(); };
   }, [pdfData]);
-  const toggle = (n: number) => setSelected(items => items.includes(n) ? items.filter(x => x !== n) : [...items, n]);
+  const toggle = (n: number) => setSelected(items => { const next = items.includes(n) ? items.filter(x => x !== n) : [...items, n]; selectedRef.current = next; return next; });
   const move = (target: number) => {
-    if (dragged === null || dragged === target) return;
-    const moving = selected.includes(dragged) ? selected : [dragged];
-    const next = order.filter(n => !moving.includes(n));
+    const active = draggedRef.current;
+    const currentOrder = orderRef.current;
+    if (active === null || active === target) return;
+    const chosen = selectedRef.current;
+    const moving = chosen.includes(active) ? chosen : [active];
+    const next = currentOrder.filter(n => !moving.includes(n));
     const targetIndex = next.indexOf(target);
-    next.splice(Math.max(0, targetIndex), 0, ...order.filter(n => moving.includes(n)));
-    setOrder(next); setDragged(null);
+    if (targetIndex < 0) return;
+    next.splice(targetIndex, 0, ...currentOrder.filter(n => moving.includes(n)));
+    orderRef.current = next;
+    setOrder(next);
   };
   const applyOrder = () => { onReorder(order); onClose(); };
   const pages = order.length ? order : Array.from({ length: pageCount }, (_, i) => i + 1);
@@ -508,8 +517,8 @@ export function PageOrganizer({ pdfData, pageCount, currentPage, onClose, onGoTo
       </div>
       <p className="page-organizer-hint">Drag pages to reorder. Select multiple pages using the checkboxes.</p>
       <div className={`page-organizer-pages ${view}`}>
-        {pages.map((n, index) => <article key={`${n}-${index}`} data-page-number={n} className={`page-organizer-card ${selected.includes(n) ? "selected" : ""} ${currentPage === n ? "current" : ""} ${dragged === n ? "dragging" : ""}`} draggable onDragStart={() => { setDragged(n); if (!selected.includes(n)) setSelected([n]); }} onDragOver={e => e.preventDefault()} onDrop={() => move(n)} onClick={() => toggle(n)}>
-          <button type="button" className="page-organizer-drag-handle" aria-label={`Drag page ${n}`} title="Drag to move" onClick={e => e.stopPropagation()} onPointerDown={e => { if (e.pointerType === "mouse") return; e.preventDefault(); e.stopPropagation(); setDragged(n); if (!selected.includes(n)) setSelected([n]); e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={e => { if (e.pointerType === "mouse" || dragged === null) return; const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-page-number]"); const target = Number(hit?.getAttribute("data-page-number")); if (target && target !== dragged) { move(target); setDragged(n); } }} onPointerUp={() => setDragged(null)} onPointerCancel={() => setDragged(null)}>⠿</button>
+        {pages.map((n, index) => <article key={`${n}-${index}`} data-page-number={n} className={`page-organizer-card ${selected.includes(n) ? "selected" : ""} ${currentPage === n ? "current" : ""} ${dragged === n ? "dragging" : ""}`} draggable onDragStart={() => { setDrag(n); if (!selected.includes(n)) { selectedRef.current = [n]; setSelected([n]); } }} onDragOver={e => e.preventDefault()} onDrop={() => { move(n); setDrag(null); }} onClick={() => toggle(n)}>
+          <button type="button" className="page-organizer-drag-handle" aria-label={`Drag page ${n}`} title="Drag to move" onClick={e => e.stopPropagation()} onPointerDown={e => { if (e.pointerType === "mouse") return; e.preventDefault(); e.stopPropagation(); setDrag(n); if (!selectedRef.current.includes(n)) { selectedRef.current = [n]; setSelected([n]); } e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={e => { if (e.pointerType === "mouse" || draggedRef.current === null) return; const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-page-number]"); const target = Number(hit?.getAttribute("data-page-number")); if (target) move(target); }} onPointerUp={() => setDrag(null)} onPointerCancel={() => setDrag(null)}>⠿</button>
           <label onClick={e => e.stopPropagation()}><input type="checkbox" checked={selected.includes(n)} onChange={() => toggle(n)} /><span>Page {n}</span></label>
           <div className="page-organizer-preview" title={`Go to page ${n}`}>{pdf ? <PdfThumbnail pdf={pdf} pageNumber={n} active={currentPage === n} onClick={() => onGoToPage(n)} /> : <span className="page-organizer-loading">Loading…</span>}</div>
           <small>Position {index + 1}</small>
