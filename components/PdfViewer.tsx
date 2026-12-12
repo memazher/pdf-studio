@@ -238,11 +238,7 @@ export default function PdfViewer({ pdfData, onPageCount, onTextItems, onFontAna
             if (!("str" in item) || !item.str.trim()) continue;
             const rawName = styles[item.fontName]?.fontFamily?.trim() || item.fontName;
             const name = rawName.replace(/^[A-Z]{6}\+/, "").replace(/[-_]/g, " ").trim() || "Unknown PDF font";
-            let embeddedData: Uint8Array | undefined;
-            try {
-              const pdfFont = pdf.commonObjs.get(item.fontName) as { data?: Uint8Array } | undefined;
-              if (pdfFont?.data instanceof Uint8Array && pdfFont.data.length > 0) embeddedData = pdfFont.data;
-            } catch { /* Some PDF fonts are not exposed as reusable font programs. */ }
+            const embeddedData: Uint8Array | undefined;
             const entry = fonts.get(item.fontName) || { name, count: 0, pages: new Set<number>(), fontData: embeddedData };
             if (!entry.fontData && embeddedData) entry.fontData = embeddedData;
             entry.count += 1;
