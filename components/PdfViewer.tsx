@@ -140,6 +140,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, images = [], act
   const mobileTextScale = Math.max(0.25, renderedTextSize / 16);
   const dragRef = useRef<{ x: number; y: number; startX: number; startY: number; mode: "move" | "resize" } | null>(null);
   const imageDragRef = useRef<{ id: string; x: number; y: number; startX: number; startY: number } | null>(null);
+  const imageGestureRef = useRef<{ id: string; mode: "crop" | "resize"; edge?: "left" | "right" | "top" | "bottom"; corner?: "tl" | "tr" | "bl" | "br"; startX: number; startY: number; cropX: number; cropY: number; cropWidth: number; cropHeight: number; x: number; y: number; width: number; height: number } | null>(null);
   const [cropMode, setCropMode] = useState(false);
 
   useEffect(() => {
@@ -245,14 +246,38 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, images = [], act
     {!thumbnail && pageDimensions.width > 0 && images.filter(image => image.pageNumber === pageNumber).map(image => {
       const active = image.id === activeImageId;
       const filterCss = ({ none: "none", grayscale: "grayscale(1)", bw: "grayscale(1) contrast(2)", sepia: "sepia(1)", vivid: "saturate(1.8)" } as const)[image.filter];
-      return <div key={image.id} className={`pdf-image-object ${active ? "active" : ""}`} style={{ left: `${image.x / pageDimensions.width * 100}%`, bottom: `${image.y / pageDimensions.height * 100}%`, width: `${image.width / pageDimensions.width * 100}%`, height: `${image.height / pageDimensions.height * 100}%` }} onPointerDown={event => { if (locked) return; event.stopPropagation(); onSelectImage?.(image.id); if ((event.target as Element).closest(".pdf-image-toolbar")) return; imageDragRef.current = { id: image.id, x: image.x, y: image.y, startX: event.clientX, startY: event.clientY }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={event => { const drag = imageDragRef.current; if (!drag || drag.id !== image.id || !pageDimensions.width) return; const rect = canvasWrapRef.current?.getBoundingClientRect(); if (!rect) return; onUpdateImage?.(image.id, { x: Math.max(0, Math.min(pageDimensions.width - image.width, drag.x + (event.clientX - drag.startX) * pageDimensions.width / rect.width)), y: Math.max(0, Math.min(pageDimensions.height - image.height, drag.y - (event.clientY - drag.startY) * pageDimensions.height / rect.height)) }); }} onPointerUp={() => { imageDragRef.current = null; }} onPointerCancel={() => { imageDragRef.current = null; }}>
+      return <div key={image.id} className={`pdf-image-object ${active ? "active" : ""} ${active && cropMode ? "crop-active" : ""}`} style={{ left: `${image.x / pageDimensions.width * 100}%`, bottom: `${image.y / pageDimensions.height * 100}%`, width: `${image.width / pageDimensions.width * 100}%`, height: `${image.height / pageDimensions.height * 100}%` }} onPointerDown={event => { if (locked) return; event.stopPropagation(); onSelectImage?.(image.id); if ((event.target as Element).closest(".pdf-image-toolbar, .pdf-image-handle")) return; imageDragRef.current = { id: image.id, x: image.x, y: image.y, startX: event.clientX, startY: event.clientY }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={event => {
+        const gesture = imageGestureRef.current;
+        const rect = event.currentTarget.getBoundingClientRect();
+        if (gesture?.id === image.id && rect.width && rect.height) {
+          const dx = (event.clientX - gesture.startX) / rect.width;
+          const dy = (event.clientY - gesture.startY) / rect.height;
+          if (gesture.mode === "crop" && gesture.edge) {
+            const min = 0.06; let cropX = gesture.cropX; let cropY = gesture.cropY; let cropWidth = gesture.cropWidth; let cropHeight = gesture.cropHeight;
+            if (gesture.edge === "left") { cropX = Math.max(0, Math.min(gesture.cropX + gesture.cropWidth - min, gesture.cropX + dx * gesture.cropWidth)); cropWidth = gesture.cropWidth + gesture.cropX - cropX; }
+            if (gesture.edge === "right") cropWidth = Math.max(min, Math.min(1 - gesture.cropX, gesture.cropWidth + dx * gesture.cropWidth));
+            if (gesture.edge === "top") { cropY = Math.max(0, Math.min(gesture.cropY + gesture.cropHeight - min, gesture.cropY + dy * gesture.cropHeight)); cropHeight = gesture.cropHeight + gesture.cropY - cropY; }
+            if (gesture.edge === "bottom") cropHeight = Math.max(min, Math.min(1 - gesture.cropY, gesture.cropHeight + dy * gesture.cropHeight));
+            onUpdateImage?.(image.id, { cropX, cropY, cropWidth, cropHeight });
+          } else if (gesture.mode === "resize" && gesture.corner) {
+            const sx = gesture.corner.includes("r") ? 1 : -1; const sy = gesture.corner.includes("b") ? -1 : 1;
+            const proposedW = Math.max(40, gesture.width + dx * pageDimensions.width * sx);
+            const proposedH = Math.max(40, gesture.height + dy * pageDimensions.height * sy);
+            const factor = Math.max(0.15, Math.abs(proposedW / gesture.width - 1) >= Math.abs(proposedH / gesture.height - 1) ? proposedW / gesture.width : proposedH / gesture.height);
+            const width = gesture.width * factor; const height = gesture.height * factor;
+            onUpdateImage?.(image.id, { width, height, x: gesture.corner.includes("l") ? gesture.x + gesture.width - width : gesture.x, y: gesture.corner.includes("t") ? gesture.y + gesture.height - height : gesture.y });
+          }
+          return;
+        }
+        const drag = imageDragRef.current; if (!drag || drag.id !== image.id || !pageDimensions.width) return;
+        const pageRect = canvasWrapRef.current?.getBoundingClientRect(); if (!pageRect) return;
+        onUpdateImage?.(image.id, { x: Math.max(0, Math.min(pageDimensions.width - image.width, drag.x + (event.clientX - drag.startX) * pageDimensions.width / pageRect.width)), y: Math.max(0, Math.min(pageDimensions.height - image.height, drag.y - (event.clientY - drag.startY) * pageDimensions.height / pageRect.height)) });
+      }} onPointerUp={() => { imageDragRef.current = null; imageGestureRef.current = null; }} onPointerCancel={() => { imageDragRef.current = null; imageGestureRef.current = null; }}>
         <div className={`pdf-image-crop-view ${active && cropMode && window.innerWidth <= 700 ? "mobile-crop-zoom" : ""}`}><img src={image.dataUrl} alt="Added to PDF" draggable={false} style={{ filter: filterCss, width: `${100 / image.cropWidth}%`, height: `${100 / image.cropHeight}%`, left: `${-image.cropX / image.cropWidth * 100}%`, top: `${-image.cropY / image.cropHeight * 100}%` }} /></div>
+        {active && !locked && cropMode && (["left", "right", "top", "bottom"] as const).map(edge => <div key={edge} className={`pdf-image-handle crop-handle crop-${edge}`} role="slider" aria-label={`Crop ${edge} edge`} onPointerDown={event => { event.stopPropagation(); const parent = event.currentTarget.parentElement; if (!parent) return; imageGestureRef.current = { id: image.id, mode: "crop", edge, startX: event.clientX, startY: event.clientY, cropX: image.cropX, cropY: image.cropY, cropWidth: image.cropWidth, cropHeight: image.cropHeight, x: image.x, y: image.y, width: image.width, height: image.height }; parent.setPointerCapture(event.pointerId); }} />)}
+        {active && !locked && !cropMode && (["tl", "tr", "bl", "br"] as const).map(corner => <div key={corner} className={`pdf-image-handle resize-handle resize-${corner}`} role="slider" aria-label="Resize image" onPointerDown={event => { event.stopPropagation(); const parent = event.currentTarget.parentElement; if (!parent) return; imageGestureRef.current = { id: image.id, mode: "resize", corner, startX: event.clientX, startY: event.clientY, cropX: image.cropX, cropY: image.cropY, cropWidth: image.cropWidth, cropHeight: image.cropHeight, x: image.x, y: image.y, width: image.width, height: image.height }; parent.setPointerCapture(event.pointerId); }} />)}
         {active && !locked && <div className="pdf-image-toolbar" onPointerDown={event => event.stopPropagation()}>
           <button title="Crop mode" aria-label="Toggle crop mode" className={cropMode ? "selected" : ""} onClick={() => setCropMode(value => !value)}>✂</button>
-          {cropMode && <><label title="Crop left">↔<input aria-label="Crop left" type="range" min="0" max={Math.max(0, 100 - image.cropWidth * 100)} value={image.cropX * 100} onChange={e => onUpdateImage?.(image.id, { cropX: Number(e.target.value)/100 })} /></label>
-          <label title="Crop top">↕<input aria-label="Crop top" type="range" min="0" max={Math.max(0, 100 - image.cropHeight * 100)} value={image.cropY * 100} onChange={e => onUpdateImage?.(image.id, { cropY: Number(e.target.value)/100 })} /></label>
-          <label title="Crop width">↔<input aria-label="Crop width" type="range" min="10" max={100-image.cropX*100} value={image.cropWidth*100} onChange={e => onUpdateImage?.(image.id, { cropWidth: Number(e.target.value)/100 })} /></label>
-          <label title="Crop height">↕<input aria-label="Crop height" type="range" min="10" max={100-image.cropY*100} value={image.cropHeight*100} onChange={e => onUpdateImage?.(image.id, { cropHeight: Number(e.target.value)/100 })} /></label></>}
           <select aria-label="Image colour filter" value={image.filter} onChange={e => onUpdateImage?.(image.id, { filter: e.target.value as PlacedImage["filter"] })}><option value="none">◉</option><option value="grayscale">Gray</option><option value="bw">B/W</option><option value="sepia">Sepia</option><option value="vivid">Color+</option></select>
           <button title="Reset crop" aria-label="Reset crop" onClick={() => onUpdateImage?.(image.id, { cropX: 0, cropY: 0, cropWidth: 1, cropHeight: 1 })}>↺</button><button title="Done" aria-label="Done" onClick={() => { setCropMode(false); onDoneImage?.(); }}>✓</button><button title="Delete" aria-label="Delete image" onClick={onDeleteImage}>⌫</button>
         </div>}
