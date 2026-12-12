@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft, Download, FileText, MousePointer2, ZoomIn, ZoomOut,
+  ArrowLeft, Download, FileText, MousePointer2, ZoomIn, ZoomOut, Undo2,
   Type, Image as ImageIcon, Search, PenLine, ChevronLeft, ChevronRight
 } from "lucide-react";
 import PdfViewer, { FREE_FONT_OPTIONS, type DetectedPdfFont, type ExtractedTextItem, type PlacedTextBox, type PlacedImage } from "@/components/PdfViewer";
@@ -27,6 +27,8 @@ export default function EditorPage() {
   const imageInputRef = useRef<HTMLInputElement>(null);
   const [activeTextBoxId, setActiveTextBoxId] = useState<string | null>(null);
   const [isExported, setIsExported] = useState(false);
+  const [canUndoImage, setCanUndoImage] = useState(false);
+  const imageUndoActionRef = useRef<(() => void) | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [notice, setNotice] = useState("");
   const [placedAt, setPlacedAt] = useState<{ x: number; y: number } | null>(null);
@@ -218,6 +220,7 @@ export default function EditorPage() {
         <button className="tool-active"><MousePointer2 size={16} /> Select</button>
         <button className="tool-active" onClick={createTextBox} disabled={isExported} title="Create a floating text box"><Type size={16} /> Add text</button>
         <button onClick={() => imageInputRef.current?.click()} disabled={isExported} title="Add an image"><ImageIcon size={16} /> Image</button>
+        <button onClick={() => imageUndoActionRef.current?.()} disabled={isExported || !canUndoImage} title="Undo last image edit" aria-label="Undo last image edit"><Undo2 size={16} /> Undo</button>
         <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={event => { const file = event.target.files?.[0]; if (file) void addImageFile(file); event.currentTarget.value = ""; }} />
         <button disabled title="Coming in the editing milestone"><Search size={16} /> Find</button>
         <button disabled title="Coming in the editing milestone"><PenLine size={16} /> Annotate</button>
@@ -238,7 +241,7 @@ export default function EditorPage() {
             <span>Page <strong>{pageNumber}</strong> of {pageCount || "…"}</span>
             <button className="icon-button" onClick={() => { if (placedAt) finishTextEditing(); setPageNumber((p) => Math.min(pageCount, p + 1)); }} disabled={!pageCount || pageNumber >= pageCount} aria-label="Next page"><ChevronRight size={17} /></button>
           </div>
-          <div className="font-analysis-panel"><div><strong>Fonts found in this PDF</strong><span>{detectedFonts.length ? `${detectedFonts.length} font families · whole document` : "Scanning document fonts…"}</span></div>{detectedFonts.length ? <div className="font-analysis-list">{detectedFonts.map((font) => <span key={font.name} title={`Used ${font.count} times on pages ${font.pages.join(", ")}`}>{font.name} <small>×{font.count}</small></span>)}</div> : null}<small>Detected fonts are for reference. Floating text uses the selectable embedded-safe font families below.</small></div><div className="pdf-canvas-stage"><PdfViewer pdfData={pdfBytes} images={images} activeImageId={activeImageId} onSelectImage={setActiveImageId} onUpdateImage={updateImage} onDoneImage={() => setActiveImageId(null)} onDeleteImage={deleteImage} textBoxes={textBoxes} activeTextBoxId={activeTextBoxId} onSelectTextBox={selectTextBox} locked={isExported} onPageCount={handlePageCount} onTextItems={handleTextItems} onFontAnalysis={handleFontAnalysis} detectedFonts={detectedFonts} pageNumber={pageNumber} scale={scale} onPlaceText={handlePlaceText} onResizeText={handleResizeText} onTextChange={setNewText} onTextSizeChange={setFontSize} onTextColorChange={setTextColor} fontFamily={fontFamily} onFontFamilyChange={setFontFamily} onBoldChange={setIsBold} onItalicChange={setIsItalic} onUnderlineChange={setIsUnderline} onDoneEditing={finishTextEditing} onDeleteText={deleteTextBox} onEditText={() => setIsTextEditing(true)} placedText={newText} placedAt={placedAt} boxSize={boxSize} placedTextSize={fontSize} placedTextColor={textColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} /></div>
+          <div className="font-analysis-panel"><div><strong>Fonts found in this PDF</strong><span>{detectedFonts.length ? `${detectedFonts.length} font families · whole document` : "Scanning document fonts…"}</span></div>{detectedFonts.length ? <div className="font-analysis-list">{detectedFonts.map((font) => <span key={font.name} title={`Used ${font.count} times on pages ${font.pages.join(", ")}`}>{font.name} <small>×{font.count}</small></span>)}</div> : null}<small>Detected fonts are for reference. Floating text uses the selectable embedded-safe font families below.</small></div><div className="pdf-canvas-stage"><PdfViewer pdfData={pdfBytes} onRegisterImageUndo={(action) => { imageUndoActionRef.current = action; }} onImageUndoAvailabilityChange={setCanUndoImage} images={images} activeImageId={activeImageId} onSelectImage={setActiveImageId} onUpdateImage={updateImage} onDoneImage={() => setActiveImageId(null)} onDeleteImage={deleteImage} textBoxes={textBoxes} activeTextBoxId={activeTextBoxId} onSelectTextBox={selectTextBox} locked={isExported} onPageCount={handlePageCount} onTextItems={handleTextItems} onFontAnalysis={handleFontAnalysis} detectedFonts={detectedFonts} pageNumber={pageNumber} scale={scale} onPlaceText={handlePlaceText} onResizeText={handleResizeText} onTextChange={setNewText} onTextSizeChange={setFontSize} onTextColorChange={setTextColor} fontFamily={fontFamily} onFontFamilyChange={setFontFamily} onBoldChange={setIsBold} onItalicChange={setIsItalic} onUnderlineChange={setIsUnderline} onDoneEditing={finishTextEditing} onDeleteText={deleteTextBox} onEditText={() => setIsTextEditing(true)} placedText={newText} placedAt={placedAt} boxSize={boxSize} placedTextSize={fontSize} placedTextColor={textColor} isBold={isBold} isItalic={isItalic} isUnderline={isUnderline} isTextEditing={isTextEditing} /></div>
         </div>
         
       </section>
