@@ -928,3 +928,9 @@
 .pdf-text-select-hitbox{display:block;box-sizing:border-box;overflow:hidden;white-space:pre; text-align:left;color:transparent;-webkit-text-fill-color:transparent;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default;touch-action:pan-y;cursor:text;font-weight:400;font-style:normal;}
 .pdf-text-select-hitbox::selection{background:rgba(37,99,235,.38);color:transparent;-webkit-text-fill-color:transparent;}
 .pdf-text-select-hitbox.selected{border-color:rgba(37,99,235,.75);background:rgba(59,130,246,.08);}
+
+
+/* iOS Safari: use a real selectable text node instead of a button */
+.pdf-text-select-hitbox{appearance:none;-webkit-appearance:none;user-select:text!important;-webkit-user-select:text!important;-webkit-touch-callout:default!important;touch-action:pan-y!important;white-space:pre;overflow:visible;color:transparent;-webkit-text-fill-color:transparent;}
+.pdf-text-select-hitbox::selection{background:rgba(37,99,235,.42);color:transparent;-webkit-text-fill-color:transparent;}
+@media(hover:none) and (pointer:coarse){.pdf-text-select-hitbox{cursor:auto;-webkit-tap-highlight-color:transparent;}}
