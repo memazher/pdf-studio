@@ -254,7 +254,19 @@ export default function EditorPage() {
   const handlePageCount = useCallback((count: number) => setPageCount(count), []);
   const handleTextItems = useCallback((items: ExtractedTextItem[]) => setExtractedTextItems(items), []);
   const searchResults = searchQuery.trim()
-    ? extractedTextItems.filter(item => item.text.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase()))
+    ? extractedTextItems.map(item => {
+        const query = searchQuery.trim().toLocaleLowerCase();
+        const source = item.text.toLocaleLowerCase();
+        const matchRanges: { start: number; end: number }[] = [];
+        let from = 0;
+        while (from <= source.length - query.length) {
+          const found = source.indexOf(query, from);
+          if (found < 0) break;
+          matchRanges.push({ start: found, end: found + query.length });
+          from = found + Math.max(1, query.length);
+        }
+        return matchRanges.length ? { ...item, matchRanges } : null;
+      }).filter((item): item is ExtractedTextItem => item !== null)
     : [];
   const navigateSearchResult = (direction: number) => {
     if (!searchResults.length) return;
