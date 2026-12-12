@@ -922,3 +922,9 @@
 .pdf-text-edit-dialog textarea{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default;touch-action:pan-y;}
 .pdf-text-range-tools .pdf-select-word-button{border:1px solid #93b4e8;background:#eff6ff;color:#1d4ed8;border-radius:7px;padding:7px 10px;font-size:12px;font-weight:600;}
 @media(max-width:700px){.pdf-text-range-tools .pdf-select-word-button{min-height:38px;padding:8px 12px;}}
+
+
+/* Make extracted PDF text selectable directly on the page */
+.pdf-text-select-hitbox{display:block;box-sizing:border-box;overflow:hidden;white-space:pre; text-align:left;color:transparent;-webkit-text-fill-color:transparent;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default;touch-action:pan-y;cursor:text;font-weight:400;font-style:normal;}
+.pdf-text-select-hitbox::selection{background:rgba(37,99,235,.38);color:transparent;-webkit-text-fill-color:transparent;}
+.pdf-text-select-hitbox.selected{border-color:rgba(37,99,235,.75);background:rgba(59,130,246,.08);}
