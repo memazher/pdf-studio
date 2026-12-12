@@ -6,7 +6,7 @@ import {
   ArrowLeft, Download, FileText, MousePointer2, ZoomIn, ZoomOut,
   Type, Image as ImageIcon, Search, PenLine, ChevronLeft, ChevronRight
 } from "lucide-react";
-import PdfViewer, { type DetectedPdfFont, type ExtractedTextItem } from "@/components/PdfViewer";
+import PdfViewer, { FREE_FONT_OPTIONS, type DetectedPdfFont, type ExtractedTextItem } from "@/components/PdfViewer";
 import fontkit from "@pdf-lib/fontkit";
 import { loadCurrentPdf } from "@/lib/pdf-storage";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
@@ -82,13 +82,21 @@ export default function EditorPage() {
         if (fontFamily.startsWith("pdf:")) {
           const selectedPdfFont = detectedFonts.find((item) => item.id === fontFamily.slice(4));
           if (!selectedPdfFont?.fontData) {
-            throw new Error("This PDF font was detected by name, but its original font file is not embedded or cannot be reused. Please choose another font.");
+            throw new Error("This PDF font was detected by name only; its original font file cannot be reused. Please choose a font from the Free Fonts library.");
           }
           pdfDoc.registerFontkit(fontkit);
+          font = await pdfDoc.embedFont(selectedPdfFont.fontData);
+        } else if (fontFamily.startsWith("free:")) {
+          const selectedFreeFont = FREE_FONT_OPTIONS.find((item) => item.id === fontFamily.slice(5));
+          if (!selectedFreeFont) throw new Error("Please choose a valid font.");
+          const response = await fetch(selectedFreeFont.url);
+          if (!response.ok) throw new Error(`Could not load ${selectedFreeFont.name}. Please check your internet connection and try again.`);
+          const fontBytes = new Uint8Array(await response.arrayBuffer());
+          pdfDoc.registerFontkit(fontkit);
           try {
-            font = await pdfDoc.embedFont(selectedPdfFont.fontData);
+            font = await pdfDoc.embedFont(fontBytes);
           } catch {
-            throw new Error(`The embedded ${selectedPdfFont.name} font could not be reused for new text. Please choose another font.`);
+            throw new Error(`${selectedFreeFont.name} could not be embedded in this PDF. Please choose another font.`);
           }
         } else {
           const fontBase = fontFamily === "TimesRoman" ? "TimesRoman" : fontFamily === "Courier" ? "Courier" : "Helvetica";
