@@ -455,3 +455,33 @@
   .mobile-zoom-controls { gap: 2px; }
   .mobile-zoom-controls .icon-button { width: 32px; min-width: 32px; }
 }
+
+
+/* Allow panning across enlarged PDF pages on phones */
+@media (max-width: 700px) {
+  .pdf-canvas-stage {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+    scrollbar-width: thin;
+  }
+  .pdf-page-canvas {
+    display: block;
+    width: max-content;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    overflow: visible;
+    touch-action: pan-x pan-y;
+  }
+  .pdf-page-canvas canvas {
+    display: block;
+    max-width: none;
+    height: auto;
+  }
+}
