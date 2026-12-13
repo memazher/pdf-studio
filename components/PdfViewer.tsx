@@ -304,20 +304,17 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
   }}>
     <canvas ref={canvasRef} />
     {!thumbnail && pageDimensions.width > 0 && <div ref={textLayerRef} className="pdf-native-text-layer" onClick={event => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      const span = target.closest("span[data-pdf-text-index]");
-      if (!span) return;
-      const index = Number(span.getAttribute("data-pdf-text-index"));
-      const item = selectableTextItems.filter(entry => entry.pageNumber === pageNumber)[index];
-      if (item) { event.stopPropagation(); onSelectPdfText?.(item); }
+      // Keep text-layer taps from bubbling to the page's "add text" click handler.
+      // Opening the editor on every click interrupts native browser text selection.
+      event.stopPropagation();
     }} onDoubleClick={event => {
       const target = event.target;
       if (!(target instanceof Element)) return;
       const span = target.closest("span[data-pdf-text-index]");
       if (!span) return;
       const index = Number(span.getAttribute("data-pdf-text-index"));
-      const item = selectableTextItems.filter(entry => entry.pageNumber === pageNumber)[index];
+      const pageItems = selectableTextItems.filter(entry => entry.pageNumber === pageNumber);
+      const item = pageItems[index];
       if (item) { event.stopPropagation(); onEditPdfText?.(item); }
     }} />}
     {!thumbnail && pageDimensions.width > 0 && searchHighlights.filter(item => item.pageNumber === pageNumber).flatMap(item => (item.matchRanges || [{ start: 0, end: item.text.length }]).map((range, matchIndex) => <div key={`search-${item.id}-${matchIndex}`} className="pdf-search-highlight" style={{ left: `${(item.x + (item.charOffsets?.[range.start] ?? item.width * range.start / Math.max(1, item.text.length))) / pageDimensions.width * 100}%`, bottom: `${item.y / pageDimensions.height * 100}%`, width: `${Math.max(((item.charOffsets?.[range.end] ?? item.width * range.end / Math.max(1, item.text.length)) - (item.charOffsets?.[range.start] ?? item.width * range.start / Math.max(1, item.text.length))), 2) / pageDimensions.width * 100}%`, height: `${Math.max(item.height, 6) / pageDimensions.height * 100}%` }} />))}
