@@ -327,12 +327,26 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
       // default action replaces it with the word under the pointer.
       const selection = window.getSelection();
       if (selection && !selection.isCollapsed && selection.rangeCount) {
-        selectionSnapshotRef.current = { range: selection.getRangeAt(0).cloneRange(), text: selection.toString() };
+        const range = selection.getRangeAt(0);
+        if (textLayerRef.current?.contains(range.commonAncestorContainer)) {
+          selectionSnapshotRef.current = { range: range.cloneRange(), text: selection.toString() };
+        } else {
+          selectionSnapshotRef.current = null;
+        }
+      } else {
+        // Do not let a previous word remain cached after the user clears
+        // the selection and starts a fresh double-click.
+        selectionSnapshotRef.current = null;
       }
     }} onKeyUp={() => {
       const selection = window.getSelection();
       if (selection && !selection.isCollapsed && selection.rangeCount) {
-        selectionSnapshotRef.current = { range: selection.getRangeAt(0).cloneRange(), text: selection.toString() };
+        const range = selection.getRangeAt(0);
+        if (textLayerRef.current?.contains(range.commonAncestorContainer)) {
+          selectionSnapshotRef.current = { range: range.cloneRange(), text: selection.toString() };
+        }
+      } else {
+        selectionSnapshotRef.current = null;
       }
     }} onClick={event => {
       // Keep text-layer taps from bubbling to the page's "add text" click handler.
