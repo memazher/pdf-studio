@@ -51,7 +51,7 @@ function normalizePdfText(value: string) {
     const start = offset;
     offset += character.length;
     const part = character.normalize("NFKC");
-    if (/^\\s+$/u.test(part)) {
+    if (/^\s+$/u.test(part)) {
       if (normalized && !pendingSpace) pendingSpace = { start, end: offset };
       else if (pendingSpace) pendingSpace.end = offset;
       continue;
