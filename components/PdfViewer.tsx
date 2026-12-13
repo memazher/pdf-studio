@@ -38,6 +38,60 @@ export type PlacedTextBox = {
   fontSize: number; color: string; bold: boolean; italic: boolean; underline: boolean; fontFamily: string;
 };
 
+// Normalize PDF.js text without losing the original UTF-16 character offsets.
+// PDF text layers may collapse spaces or render compatibility glyphs differently
+// from the source text items (for example, ligatures and non-breaking spaces).
+function normalizePdfText(value: string) {
+  let normalized = "";
+  const starts: number[] = [];
+  const ends: number[] = [];
+  let offset = 0;
+  let pendingSpace: { start: number; end: number } | null = null;
+  for (const character of value) {
+    const start = offset;
+    offset += character.length;
+    const part = character.normalize("NFKC");
+    if (/^\\s+$/u.test(part)) {
+      if (normalized && !pendingSpace) pendingSpace = { start, end: offset };
+      else if (pendingSpace) pendingSpace.end = offset;
+      continue;
+    }
+    if (pendingSpace) {
+      normalized += " ";
+      starts.push(pendingSpace.start);
+      ends.push(pendingSpace.end);
+      pendingSpace = null;
+    }
+    normalized += part;
+    for (let index = 0; index < part.length; index++) {
+      starts.push(start);
+      ends.push(offset);
+    }
+  }
+  return { text: normalized, starts, ends };
+}
+
+function findNormalizedTextRange(source: string, selected: string, hint: number) {
+  const normalizedSource = normalizePdfText(source);
+  const normalizedSelection = normalizePdfText(selected).text;
+  if (!normalizedSelection) return null;
+  let match = -1;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  let searchFrom = 0;
+  while (searchFrom <= normalizedSource.text.length - normalizedSelection.length) {
+    const candidate = normalizedSource.text.indexOf(normalizedSelection, searchFrom);
+    if (candidate < 0) break;
+    const distance = Math.abs(candidate - hint);
+    if (distance < bestDistance) { match = candidate; bestDistance = distance; }
+    searchFrom = candidate + 1;
+  }
+  if (match < 0) return null;
+  const endIndex = match + normalizedSelection.length - 1;
+  const start = normalizedSource.starts[match];
+  const end = normalizedSource.ends[endIndex];
+  return end > start ? { start, end } : null;
+}
+
 export type ExtractedTextItem = {
   id: string;
   pageNumber: number;
@@ -272,9 +326,10 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
           const renderedText = span.textContent ?? "";
           if (!renderedText) return;
           let matchedIndex = -1;
+          const normalizedRenderedText = normalizePdfText(renderedText).text;
           for (let candidate = searchFrom; candidate < textItems.length; candidate++) {
             const entry = textItems[candidate];
-            if ("str" in entry.item && entry.item.str === renderedText) {
+            if ("str" in entry.item && normalizePdfText(entry.item.str).text === normalizedRenderedText) {
               matchedIndex = candidate;
               break;
             }
@@ -387,14 +442,13 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
         const startRange = document.createRange();
         startRange.selectNodeContents(span);
         startRange.setEnd(range.startContainer, range.startOffset);
-        const endRange = document.createRange();
-        endRange.selectNodeContents(span);
-        endRange.setEnd(range.endContainer, range.endOffset);
-        const start = startRange.toString().length;
-        const end = endRange.toString().length;
+        const prefixLength = normalizePdfText(startRange.toString()).text.length;
         const selectedText = range.toString();
-        if (end <= start || end > item.text.length || item.text.slice(start, end) !== selectedText) return;
-        selectedRange = { start, end };
+        const mappedRange = findNormalizedTextRange(item.text, selectedText, prefixLength);
+        if (!mappedRange || mappedRange.end > item.text.length) return;
+        // Confirm the chosen source range normalizes to exactly what the user selected.
+        if (normalizePdfText(item.text.slice(mappedRange.start, mappedRange.end)).text !== normalizePdfText(selectedText).text) return;
+        selectedRange = mappedRange;
       }
       selectionSnapshotRef.current = null;
       event.stopPropagation();
