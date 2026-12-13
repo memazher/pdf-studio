@@ -259,13 +259,17 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
         textLayerTask = textLayer;
         await textLayer.render();
         if (cancelled) return;
-        const textItems = textContent.items.filter((item): item is typeof item & { str: string } => "str" in item && Boolean(item.str.trim()));
-        const textSpans = Array.from(textLayerContainer.querySelectorAll("span")).filter(span => Boolean(span.textContent?.trim()));
-        textSpans.forEach((span, index) => {
-          const item = textItems[index];
-          if (!item) return;
-          span.dataset.pdfTextIndex = String(index);
-          span.setAttribute("aria-label", item.str.slice(0, 100));
+        // PDF.js may wrap text spans inside marked-content spans. Only map actual
+        // text-run spans, and keep their original PDF textContent item index.
+        const textItems = textContent.items
+          .map((item, index) => ({ item, index }))
+          .filter(({ item }) => "str" in item && item.str.length > 0);
+        const textSpans = Array.from(textLayerContainer.querySelectorAll('span[role="presentation"]'));
+        textSpans.forEach((span, spanIndex) => {
+          const entry = textItems[spanIndex];
+          if (!entry || !("str" in entry.item)) return;
+          span.dataset.pdfTextIndex = String(entry.index);
+          span.setAttribute("aria-label", entry.item.str.slice(0, 100));
           span.title = "Long-press or drag to select text · Double-click to edit";
         });
       } catch (err) {
@@ -313,8 +317,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
       const span = target.closest("span[data-pdf-text-index]");
       if (!span) return;
       const index = Number(span.getAttribute("data-pdf-text-index"));
-      const pageItems = selectableTextItems.filter(entry => entry.pageNumber === pageNumber);
-      const item = pageItems[index];
+      const item = selectableTextItems.find(entry => entry.id === `${pageNumber}-${index}`);
       if (!item) return;
       const selection = window.getSelection();
       let selectedRange: { start: number; end: number } | undefined;
