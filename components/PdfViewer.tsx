@@ -149,6 +149,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const textLayerRef = useRef<HTMLDivElement>(null);
+  const selectionSnapshotRef = useRef<{ range: Range; text: string } | null>(null);
   const canvasWrapRef = useRef<HTMLDivElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const [toolbarPosition, setToolbarPosition] = useState<{ left: number; top: number } | null>(null);
@@ -321,7 +322,19 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
     onPlaceText({ x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) });
   }}>
     <canvas ref={canvasRef} />
-    {!thumbnail && pageDimensions.width > 0 && <div ref={textLayerRef} className="pdf-native-text-layer" onClick={event => {
+    {!thumbnail && pageDimensions.width > 0 && <div ref={textLayerRef} className="pdf-native-text-layer" onPointerDown={() => {
+      // Save the user's existing selection before the browser's double-click
+      // default action replaces it with the word under the pointer.
+      const selection = window.getSelection();
+      if (selection && !selection.isCollapsed && selection.rangeCount) {
+        selectionSnapshotRef.current = { range: selection.getRangeAt(0).cloneRange(), text: selection.toString() };
+      }
+    }} onKeyUp={() => {
+      const selection = window.getSelection();
+      if (selection && !selection.isCollapsed && selection.rangeCount) {
+        selectionSnapshotRef.current = { range: selection.getRangeAt(0).cloneRange(), text: selection.toString() };
+      }
+    }} onClick={event => {
       // Keep text-layer taps from bubbling to the page's "add text" click handler.
       // Opening the editor on every click interrupts native browser text selection.
       event.stopPropagation();
@@ -329,12 +342,19 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
       const target = event.target;
       if (!(target instanceof Element)) return;
       const selection = window.getSelection();
-      // The double-click event target is only the character under the pointer.
-      // It may be a neighbouring word even when the user has selected another
-      // word with the native selection handles. Prefer the actual range start.
-      const range = selection && !selection.isCollapsed && selection.rangeCount
+      const liveRange = selection && !selection.isCollapsed && selection.rangeCount
         ? selection.getRangeAt(0)
         : null;
+      const snapshot = selectionSnapshotRef.current;
+      const savedRange = snapshot?.range;
+      const savedIsValid = !!savedRange && savedRange.startContainer.isConnected &&
+        savedRange.endContainer.isConnected && textLayerRef.current?.contains(savedRange.commonAncestorContainer);
+      // Prefer the range captured before double-click changed the browser selection.
+      // This preserves a previously handle-selected word such as "positive"
+      // even if the double-click event target is the adjacent word "value".
+      const range = savedIsValid && snapshot?.text
+        ? savedRange!
+        : liveRange;
       const startElement = range?.startContainer instanceof Element
         ? range.startContainer
         : range?.startContainer.parentElement;
@@ -362,6 +382,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
         if (end <= start || end > item.text.length || item.text.slice(start, end) !== selectedText) return;
         selectedRange = { start, end };
       }
+      selectionSnapshotRef.current = null;
       event.stopPropagation();
       onEditPdfText?.(item, selectedRange);
     }} />}
