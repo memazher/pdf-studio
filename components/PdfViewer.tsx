@@ -328,26 +328,39 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
     }} onDoubleClick={event => {
       const target = event.target;
       if (!(target instanceof Element)) return;
-      const span = target.closest("span[data-pdf-text-index]");
+      const selection = window.getSelection();
+      // The double-click event target is only the character under the pointer.
+      // It may be a neighbouring word even when the user has selected another
+      // word with the native selection handles. Prefer the actual range start.
+      const range = selection && !selection.isCollapsed && selection.rangeCount
+        ? selection.getRangeAt(0)
+        : null;
+      const startElement = range?.startContainer instanceof Element
+        ? range.startContainer
+        : range?.startContainer.parentElement;
+      const selectedSpan = startElement?.closest("span[data-pdf-text-index]") ?? null;
+      const clickedSpan = target.closest("span[data-pdf-text-index]");
+      const span = selectedSpan ?? clickedSpan;
       if (!span) return;
       const index = Number(span.getAttribute("data-pdf-text-index"));
       const item = selectableTextItems.find(entry => entry.id === `${pageNumber}-${index}`);
       if (!item) return;
-      const selection = window.getSelection();
       let selectedRange: { start: number; end: number } | undefined;
-      if (selection && !selection.isCollapsed && selection.rangeCount) {
-        const range = selection.getRangeAt(0);
-        if (span.contains(range.startContainer) && span.contains(range.endContainer)) {
-          const startRange = document.createRange();
-          startRange.selectNodeContents(span);
-          startRange.setEnd(range.startContainer, range.startOffset);
-          const endRange = document.createRange();
-          endRange.selectNodeContents(span);
-          endRange.setEnd(range.endContainer, range.endOffset);
-          const start = startRange.toString().length;
-          const end = endRange.toString().length;
-          if (end > start && end <= item.text.length) selectedRange = { start, end };
-        }
+      if (range) {
+        // A single extracted PDF text item is editable as a character range.
+        // Never silently fall back to a neighbouring item for a cross-span range.
+        if (!span.contains(range.startContainer) || !span.contains(range.endContainer)) return;
+        const startRange = document.createRange();
+        startRange.selectNodeContents(span);
+        startRange.setEnd(range.startContainer, range.startOffset);
+        const endRange = document.createRange();
+        endRange.selectNodeContents(span);
+        endRange.setEnd(range.endContainer, range.endOffset);
+        const start = startRange.toString().length;
+        const end = endRange.toString().length;
+        const selectedText = range.toString();
+        if (end <= start || end > item.text.length || item.text.slice(start, end) !== selectedText) return;
+        selectedRange = { start, end };
       }
       event.stopPropagation();
       onEditPdfText?.(item, selectedRange);
