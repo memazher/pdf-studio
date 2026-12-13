@@ -322,16 +322,35 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
           .filter(({ item }) => "str" in item && item.str.length > 0);
         const textSpans = Array.from(textLayerContainer.querySelectorAll<HTMLSpanElement>('span[role="presentation"]'));
         let searchFrom = 0;
+        const layerRect = textLayerContainer.getBoundingClientRect();
         textSpans.forEach((span) => {
           const renderedText = span.textContent ?? "";
           if (!renderedText) return;
-          let matchedIndex = -1;
           const normalizedRenderedText = normalizePdfText(renderedText).text;
-          for (let candidate = searchFrom; candidate < textItems.length; candidate++) {
+          if (!normalizedRenderedText) return;
+          const spanRect = span.getBoundingClientRect();
+          const spanLeft = spanRect.left - layerRect.left;
+          const spanBaseline = spanRect.bottom - layerRect.top;
+          let matchedIndex = -1;
+          let bestScore = Number.POSITIVE_INFINITY;
+          // Text can repeat on a page. Compare the rendered span's actual
+          // position with each matching PDF source item's transformed origin,
+          // instead of blindly taking the first matching string.
+          for (let candidate = 0; candidate < textItems.length; candidate++) {
             const entry = textItems[candidate];
-            if ("str" in entry.item && normalizePdfText(entry.item.str).text === normalizedRenderedText) {
+            if (!("str" in entry.item) || normalizePdfText(entry.item.str).text !== normalizedRenderedText) continue;
+            const [sourceX, sourceY] = viewport.convertToViewportPoint(
+              entry.item.transform[4],
+              entry.item.transform[5],
+            );
+            const distance = Math.hypot(spanLeft - sourceX, spanBaseline - sourceY);
+            // Preserve source order when two candidates are geometrically tied,
+            // while allowing a much closer positional match to win.
+            const orderPenalty = candidate < searchFrom ? 0.75 : 0;
+            const score = distance + orderPenalty;
+            if (score < bestScore) {
+              bestScore = score;
               matchedIndex = candidate;
-              break;
             }
           }
           if (matchedIndex < 0) return;
@@ -340,7 +359,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
           span.dataset.pdfTextIndex = String(entry.index);
           span.setAttribute("aria-label", entry.item.str.slice(0, 100));
           span.title = "Long-press or drag to select text · Double-click to edit";
-          searchFrom = matchedIndex + 1;
+          searchFrom = Math.max(searchFrom, matchedIndex + 1);
         });
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Unable to render this page.");
