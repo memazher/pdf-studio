@@ -69,7 +69,7 @@ type Props = {
   selectableTextItems: ExtractedTextItem[];
   selectedPdfTextId: string | null;
   onSelectPdfText: (item: ExtractedTextItem) => void;
-  onEditPdfText: (item: ExtractedTextItem) => void;
+  onEditPdfText: (item: ExtractedTextItem, selection?: { start: number; end: number }) => void;
   onFontAnalysis: (fonts: DetectedPdfFont[]) => void;
   detectedFonts: DetectedPdfFont[];
   fontFamily: string;
@@ -122,7 +122,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
   selectableTextItems?: ExtractedTextItem[];
   selectedPdfTextId?: string | null;
   onSelectPdfText?: (item: ExtractedTextItem) => void;
-  onEditPdfText?: (item: ExtractedTextItem) => void;
+  onEditPdfText?: (item: ExtractedTextItem, selection?: { start: number; end: number }) => void;
   onPlaceText?: (point: { x: number; y: number }) => void;
   onResizeText?: (size: { width: number; height: number }) => void;
   onTextChange?: (value: string) => void;
@@ -315,7 +315,25 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
       const index = Number(span.getAttribute("data-pdf-text-index"));
       const pageItems = selectableTextItems.filter(entry => entry.pageNumber === pageNumber);
       const item = pageItems[index];
-      if (item) { event.stopPropagation(); onEditPdfText?.(item); }
+      if (!item) return;
+      const selection = window.getSelection();
+      let selectedRange: { start: number; end: number } | undefined;
+      if (selection && !selection.isCollapsed && selection.rangeCount) {
+        const range = selection.getRangeAt(0);
+        if (span.contains(range.startContainer) && span.contains(range.endContainer)) {
+          const startRange = document.createRange();
+          startRange.selectNodeContents(span);
+          startRange.setEnd(range.startContainer, range.startOffset);
+          const endRange = document.createRange();
+          endRange.selectNodeContents(span);
+          endRange.setEnd(range.endContainer, range.endOffset);
+          const start = startRange.toString().length;
+          const end = endRange.toString().length;
+          if (end > start && end <= item.text.length) selectedRange = { start, end };
+        }
+      }
+      event.stopPropagation();
+      onEditPdfText?.(item, selectedRange);
     }} />}
     {!thumbnail && pageDimensions.width > 0 && searchHighlights.filter(item => item.pageNumber === pageNumber).flatMap(item => (item.matchRanges || [{ start: 0, end: item.text.length }]).map((range, matchIndex) => <div key={`search-${item.id}-${matchIndex}`} className="pdf-search-highlight" style={{ left: `${(item.x + (item.charOffsets?.[range.start] ?? item.width * range.start / Math.max(1, item.text.length))) / pageDimensions.width * 100}%`, bottom: `${item.y / pageDimensions.height * 100}%`, width: `${Math.max(((item.charOffsets?.[range.end] ?? item.width * range.end / Math.max(1, item.text.length)) - (item.charOffsets?.[range.start] ?? item.width * range.start / Math.max(1, item.text.length))), 2) / pageDimensions.width * 100}%`, height: `${Math.max(item.height, 6) / pageDimensions.height * 100}%` }} />))}
     {!thumbnail && pageDimensions.width > 0 && images.filter(image => image.pageNumber === pageNumber).map(image => {
