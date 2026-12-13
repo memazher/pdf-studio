@@ -957,3 +957,42 @@
     -webkit-tap-highlight-color: transparent;
   }
 }
+
+
+/* PDF.js native text layer: use the exact glyph transforms used by PDF rendering. */
+.pdf-native-text-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  overflow: hidden;
+  line-height: 1;
+  text-align: initial;
+  opacity: 1;
+  transform-origin: 0 0;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  -webkit-touch-callout: default !important;
+  touch-action: pan-y;
+}
+.pdf-native-text-layer span {
+  position: absolute;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0 0;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+.pdf-native-text-layer span::selection {
+  background: rgba(37, 99, 235, .38);
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.pdf-native-text-layer span.pdf-text-span-selected {
+  outline: 1px solid rgba(37, 99, 235, .7);
+  background: rgba(59, 130, 246, .08);
+}
+@media (hover: none) and (pointer: coarse) {
+  .pdf-native-text-layer { -webkit-tap-highlight-color: transparent; }
+}
