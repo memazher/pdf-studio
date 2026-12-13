@@ -264,7 +264,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
         const textItems = textContent.items
           .map((item, index) => ({ item, index }))
           .filter(({ item }) => "str" in item && item.str.length > 0);
-        const textSpans = Array.from(textLayerContainer.querySelectorAll('span[role="presentation"]'));
+        const textSpans = Array.from(textLayerContainer.querySelectorAll<HTMLSpanElement>('span[role="presentation"]'));
         textSpans.forEach((span, spanIndex) => {
           const entry = textItems[spanIndex];
           if (!entry || !("str" in entry.item)) return;
