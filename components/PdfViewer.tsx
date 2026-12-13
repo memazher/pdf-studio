@@ -259,18 +259,32 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
         textLayerTask = textLayer;
         await textLayer.render();
         if (cancelled) return;
-        // PDF.js may wrap text spans inside marked-content spans. Only map actual
-        // text-run spans, and keep their original PDF textContent item index.
+        // Match each rendered text span to its source item by its actual text,
+        // rather than assuming the DOM span order is identical to PDF item order.
+        // Marked-content wrappers and empty items can otherwise shift every mapping.
         const textItems = textContent.items
           .map((item, index) => ({ item, index }))
           .filter(({ item }) => "str" in item && item.str.length > 0);
         const textSpans = Array.from(textLayerContainer.querySelectorAll<HTMLSpanElement>('span[role="presentation"]'));
-        textSpans.forEach((span, spanIndex) => {
-          const entry = textItems[spanIndex];
-          if (!entry || !("str" in entry.item)) return;
+        let searchFrom = 0;
+        textSpans.forEach((span) => {
+          const renderedText = span.textContent ?? "";
+          if (!renderedText) return;
+          let matchedIndex = -1;
+          for (let candidate = searchFrom; candidate < textItems.length; candidate++) {
+            const entry = textItems[candidate];
+            if ("str" in entry.item && entry.item.str === renderedText) {
+              matchedIndex = candidate;
+              break;
+            }
+          }
+          if (matchedIndex < 0) return;
+          const entry = textItems[matchedIndex];
+          if (!("str" in entry.item)) return;
           span.dataset.pdfTextIndex = String(entry.index);
           span.setAttribute("aria-label", entry.item.str.slice(0, 100));
           span.title = "Long-press or drag to select text · Double-click to edit";
+          searchFrom = matchedIndex + 1;
         });
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Unable to render this page.");
