@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import { TextLayer } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 
 export const FREE_FONT_OPTIONS = [
@@ -147,6 +148,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
   isTextEditing?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const textLayerRef = useRef<HTMLDivElement>(null);
   const canvasWrapRef = useRef<HTMLDivElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const [toolbarPosition, setToolbarPosition] = useState<{ left: number; top: number } | null>(null);
@@ -216,6 +218,7 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
   useEffect(() => {
     let cancelled = false;
     let renderTask: { cancel: () => void; promise: Promise<void> } | undefined;
+    let textLayerTask: { cancel: () => void } | undefined;
     async function draw() {
       try {
         setError("");
@@ -238,18 +241,49 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
         context.setTransform(ratio, 0, 0, ratio, 0, 0);
         renderTask = page.render({ canvas, canvasContext: context, viewport });
         await renderTask.promise;
+        if (cancelled || thumbnail || !textLayerRef.current) return;
+
+        const textLayerContainer = textLayerRef.current;
+        textLayerContainer.replaceChildren();
+        textLayerContainer.style.width = `${viewport.width}px`;
+        textLayerContainer.style.height = `${viewport.height}px`;
+        textLayerContainer.style.setProperty("--scale-factor", String(viewport.scale));
+        textLayerContainer.style.setProperty("--total-scale-factor", String(viewport.scale));
+        const textContent = await page.getTextContent();
+        if (cancelled) return;
+        const textLayer = new TextLayer({
+          textContentSource: textContent,
+          container: textLayerContainer,
+          viewport,
+        });
+        textLayerTask = textLayer;
+        await textLayer.render();
+        if (cancelled) return;
+        const textItems = textContent.items.filter((item): item is typeof item & { str: string } => "str" in item && Boolean(item.str.trim()));
+        const textSpans = Array.from(textLayerContainer.querySelectorAll("span")).filter(span => Boolean(span.textContent?.trim()));
+        textSpans.forEach((span, index) => {
+          const item = textItems[index];
+          if (!item) return;
+          span.dataset.pdfTextIndex = String(index);
+          span.setAttribute("aria-label", item.str.slice(0, 100));
+          span.title = "Long-press or drag to select text · Double-click to edit";
+        });
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Unable to render this page.");
       }
     }
     void draw();
-    return () => { cancelled = true; renderTask?.cancel(); };
+    return () => {
+      cancelled = true;
+      renderTask?.cancel();
+      textLayerTask?.cancel();
+    };
   }, [pdf, pageNumber, scale, thumbnail, availableWidth]);
 
   return <div ref={canvasWrapRef} className={thumbnail ? "pdf-thumb-canvas" : "pdf-page-canvas"} onPointerDown={(event) => {
     if (thumbnail || locked || !placedAt || !onPlaceText || !pageDimensions.width || !pageDimensions.height) return;
     const target = event.target;
-    if (target instanceof Element && target.closest(".pdf-text-select-hitbox, .pdf-floating-textbox-bar, .pdf-floating-textbox-input, .pdf-floating-resize, button, input, select, label")) return;
+    if (target instanceof Element && target.closest(".pdf-native-text-layer, .pdf-floating-textbox-bar, .pdf-floating-textbox-input, .pdf-floating-resize, button, input, select, label")) return;
     dragRef.current = { x: placedAt.x, y: placedAt.y, startX: event.clientX, startY: event.clientY, mode: "move" };
     event.currentTarget.setPointerCapture(event.pointerId);
   }} onPointerMove={(event) => {
@@ -269,7 +303,23 @@ function PdfCanvas({ pdf, pageNumber, scale, thumbnail = false, searchHighlights
     onPlaceText({ x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) });
   }}>
     <canvas ref={canvasRef} />
-    {!thumbnail && pageDimensions.width > 0 && selectableTextItems.filter(item => item.pageNumber === pageNumber).map(item => <div key={`select-text-${item.id}`} tabIndex={0} className={`pdf-text-select-hitbox ${selectedPdfTextId === item.id ? "selected" : ""}`} style={{ left: `${item.x / pageDimensions.width * 100}%`, bottom: `${item.y / pageDimensions.height * 100}%`, width: `${Math.max(item.width, 3) / pageDimensions.width * 100}%`, height: `${Math.max(item.height, 6) / pageDimensions.height * 100}%`, fontSize: `${Math.max(8, item.fontSize * displayScale)}px`, lineHeight: `${Math.max(6, item.height * displayScale)}px`, fontFamily: item.fontFamily || "Arial", letterSpacing: `${(item.letterSpacing || 0) * displayScale}px`, fontKerning: "none" }} onClick={event => { event.stopPropagation(); onSelectPdfText?.(item); }} onDoubleClick={event => { event.stopPropagation(); onEditPdfText?.(item); }} aria-label={`Select PDF text: ${item.text.slice(0, 80)}`} title="Drag or long-press to select text · Double-click to edit">{item.text}</div>)}
+    {!thumbnail && pageDimensions.width > 0 && <div ref={textLayerRef} className="pdf-native-text-layer" onClick={event => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const span = target.closest("span[data-pdf-text-index]");
+      if (!span) return;
+      const index = Number(span.getAttribute("data-pdf-text-index"));
+      const item = selectableTextItems.filter(entry => entry.pageNumber === pageNumber)[index];
+      if (item) { event.stopPropagation(); onSelectPdfText?.(item); }
+    }} onDoubleClick={event => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const span = target.closest("span[data-pdf-text-index]");
+      if (!span) return;
+      const index = Number(span.getAttribute("data-pdf-text-index"));
+      const item = selectableTextItems.filter(entry => entry.pageNumber === pageNumber)[index];
+      if (item) { event.stopPropagation(); onEditPdfText?.(item); }
+    }} />}
     {!thumbnail && pageDimensions.width > 0 && searchHighlights.filter(item => item.pageNumber === pageNumber).flatMap(item => (item.matchRanges || [{ start: 0, end: item.text.length }]).map((range, matchIndex) => <div key={`search-${item.id}-${matchIndex}`} className="pdf-search-highlight" style={{ left: `${(item.x + (item.charOffsets?.[range.start] ?? item.width * range.start / Math.max(1, item.text.length))) / pageDimensions.width * 100}%`, bottom: `${item.y / pageDimensions.height * 100}%`, width: `${Math.max(((item.charOffsets?.[range.end] ?? item.width * range.end / Math.max(1, item.text.length)) - (item.charOffsets?.[range.start] ?? item.width * range.start / Math.max(1, item.text.length))), 2) / pageDimensions.width * 100}%`, height: `${Math.max(item.height, 6) / pageDimensions.height * 100}%` }} />))}
     {!thumbnail && pageDimensions.width > 0 && images.filter(image => image.pageNumber === pageNumber).map(image => {
       const active = image.id === activeImageId;
